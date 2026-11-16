@@ -382,23 +382,37 @@ DTEND;VALUE=DATE:20260316
 END:VEVENT
 END:VCALENDAR
 `
-	inputs, err := ParseICS(strings.NewReader(ics))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(inputs) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(inputs))
-	}
+	for _, zone := range []string{"America/Los_Angeles", "UTC", "Asia/Tokyo"} {
+		t.Run(zone, func(t *testing.T) {
+			loc, err := time.LoadLocation(zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := time.Local
+			time.Local = loc
+			t.Cleanup(func() { time.Local = old })
 
-	e := inputs[0]
-	if !e.AllDay {
-		t.Error("should be all-day")
-	}
-	if !e.StartDate.Equal(time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)) {
-		t.Errorf("start: got %v", e.StartDate)
-	}
-	if !e.EndDate.Equal(time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)) {
-		t.Errorf("end: got %v", e.EndDate)
+			inputs, err := ParseICS(strings.NewReader(ics))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(inputs) != 1 {
+				t.Fatalf("expected 1 event, got %d", len(inputs))
+			}
+
+			e := inputs[0]
+			if !e.AllDay {
+				t.Error("should be all-day")
+			}
+			// DATE values are local civil days, so the event covers 15 March
+			// wherever the host is.
+			if !e.StartDate.Equal(time.Date(2026, 3, 15, 0, 0, 0, 0, loc)) {
+				t.Errorf("start: got %v", e.StartDate)
+			}
+			if !e.EndDate.Equal(time.Date(2026, 3, 16, 0, 0, 0, 0, loc)) {
+				t.Errorf("end: got %v", e.EndDate)
+			}
+		})
 	}
 }
 
@@ -671,7 +685,7 @@ END:VCALENDAR
 
 	e := inputs[0]
 	// Should default to start + 1 day
-	expected := time.Date(2026, 3, 16, 0, 0, 0, 0, time.UTC)
+	expected := time.Date(2026, 3, 16, 0, 0, 0, 0, time.Local)
 	if !e.EndDate.Equal(expected) {
 		t.Errorf("end: got %v, want %v", e.EndDate, expected)
 	}
