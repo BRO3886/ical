@@ -73,7 +73,9 @@ func TestFindEventByPrefixRejectsLenientMatch(t *testing.T) {
 
 func TestFindEventByPrefixRejectsStaleRowNumber(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	ui.SaveLastList([]calendar.Event{{ID: "DEAD0000-0000-0000-0000-000000000000:1"}})
+	if err := ui.SaveLastList([]calendar.Event{{ID: "DEAD0000-0000-0000-0000-000000000000:1"}}); err != nil {
+		t.Fatalf("SaveLastList: %v", err)
+	}
 
 	stranger := calendar.Event{ID: idB, Title: "Dentist"}
 	client := twoEventStore(&stranger)
@@ -181,7 +183,9 @@ func TestFindEventByPrefixFailures(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			if tt.cachedID != "" {
-				ui.SaveLastList([]calendar.Event{{ID: tt.cachedID}})
+				if err := ui.SaveLastList([]calendar.Event{{ID: tt.cachedID}}); err != nil {
+					t.Fatalf("SaveLastList: %v", err)
+				}
 			}
 			event, err := findEventByPrefix(tt.client, tt.input)
 			if event != nil || !errors.Is(err, tt.wantErr) {
@@ -196,7 +200,9 @@ func TestFindEventByPrefixFailures(t *testing.T) {
 
 func TestFindEventByPrefixCachedRow(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	ui.SaveLastList([]calendar.Event{{ID: idA}})
+	if err := ui.SaveLastList([]calendar.Event{{ID: idA}}); err != nil {
+		t.Fatalf("SaveLastList: %v", err)
+	}
 	client := twoEventStore(nil)
 	event, err := findEventByPrefix(client, "1")
 	if err != nil || event == nil || event.ID != idA {
