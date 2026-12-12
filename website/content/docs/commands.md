@@ -329,6 +329,9 @@ ical add "NYC Meeting" -s "tomorrow 2pm" -e "tomorrow 3pm" \
 
 The `-i` flag launches a guided form where you fill in each field step by step. The form uses the Catppuccin theme and supports calendar selection from a dropdown.
 
+
+With `-o json`, `add` and `update` print the written event in the same shape as `show -o json`, including the full `id`. The invitation notice goes to stderr so stdout stays valid JSON.
+
 ---
 
 ## ical update

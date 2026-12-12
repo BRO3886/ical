@@ -218,6 +218,9 @@ ical add -i   # Interactive mode
 
 Aliases: `create`, `new`
 
+
+With `-o json`, `add` and `update` print the written event in the same shape as `show -o json`, including the full `id`. The invitation notice goes to stderr so stdout stays valid JSON.
+
 ---
 
 ## ical update
