@@ -183,6 +183,7 @@ func TestCSV_ParseInvalidDate(t *testing.T) {
 }
 
 func TestICS_Export(t *testing.T) {
+	setLocal(t, "UTC")
 	var buf bytes.Buffer
 	events := sampleEvents()
 
@@ -720,6 +721,7 @@ END:VCALENDAR
 }
 
 func TestICS_Roundtrip(t *testing.T) {
+	setLocal(t, "UTC")
 	events := []calendar.Event{
 		{
 			ID:        "event-rt-1",
