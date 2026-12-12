@@ -364,7 +364,10 @@ func icsParameter(key, name string) string {
 
 func parseICSDateTimeInZone(s string, dateOnly bool, tzid string) (time.Time, error) {
 	if dateOnly {
-		return time.Parse("20060102", s)
+		// A DATE value is a civil day, not an instant. EventKit derives an
+		// all-day event's days from local time, so read it as local midnight;
+		// UTC midnight lands on the previous day west of UTC.
+		return time.ParseInLocation("20060102", s, time.Local)
 	}
 	if strings.HasSuffix(s, "Z") {
 		return time.Parse("20060102T150405Z", s)
