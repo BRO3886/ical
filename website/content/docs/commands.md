@@ -367,7 +367,8 @@ ical update --id "577B8983-DF44:abc" --title "New Title"
 | `--repeat`        |       | New recurrence pattern                     |
 | `--repeat-days`   |       | New recurrence days                        |
 | `--repeat-until`  |       | New recurrence end date                    |
-| `--span`          |       | Apply to: `this` or `future` occurrences   |
+| `--span`          |       | Apply to: `this`, `future`, or `all` occurrences |
+| `--occurrence`    |       | With `--id`: the occurrence to change, by original date (add a time if a day has several) |
 | `--interactive`   | `-i`  | Use guided interactive form                |
 
 > `update` applies changes immediately — there is no confirmation prompt and no `--force` flag.
@@ -408,6 +409,9 @@ ical delete --id "577B8983-DF44:abc" --force
 | `--id`     |       | Full event ID — exact match, no prefix search |
 | `--force`  | `-f`  | Skip confirmation prompt                      |
 | `--span`   |       | For recurring: `this`, `future`, or `all` (whole series) |
+| `--occurrence` |   | With `--id`: the occurrence to delete, by original date (add a time if a day has several) |
+
+A row number or picker choice on a recurring event targets the occurrence that row showed, not the first occurrence of the series. A delete that leaves the occurrence in place fails instead of reporting success.
 
 ### Batch Delete
 
