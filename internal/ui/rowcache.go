@@ -3,6 +3,9 @@ package ui
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,22 +52,63 @@ func rowCachePath(home, sessionKey string) string {
 	return filepath.Join(home, ".cache", "ical", "rows", hex.EncodeToString(sum[:8]))
 }
 
-func lastListPath() string {
-	home, _ := os.UserHomeDir()
-	return rowCachePath(home, rowCacheSessionKey(os.Getenv))
+func lastListPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("finding home directory: %w", err)
+	}
+	return rowCachePath(home, rowCacheSessionKey(os.Getenv)), nil
 }
 
 // SaveLastList writes event IDs to this session's cache so row numbers can
-// be used later.
-func SaveLastList(events []calendar.Event) {
+// be used later. When the write fails, the session's previous cache is
+// removed so a later row number cannot resolve against an older listing.
+func SaveLastList(events []calendar.Event) error {
 	ids := make([]string, len(events))
 	for i, e := range events {
 		ids[i] = e.ID
 	}
-	path := lastListPath()
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	_ = os.WriteFile(path, []byte(strings.Join(ids, "\n")+"\n"), 0o644)
+	path, err := lastListPath()
+	if err != nil {
+		return fmt.Errorf("caching row numbers: %w", err)
+	}
+	return saveRows(path, ids, writeRowCache)
+}
+
+func saveRows(path string, ids []string, write func(path string, data []byte) error) error {
+	if err := write(path, []byte(strings.Join(ids, "\n")+"\n")); err != nil {
+		if rmErr := os.Remove(path); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
+			return fmt.Errorf("caching row numbers: %w; removing stale rows: %v", err, rmErr)
+		}
+		return fmt.Errorf("caching row numbers: %w", err)
+	}
 	pruneRowCaches(filepath.Dir(path))
+	return nil
+}
+
+// writeRowCache replaces path atomically, so a concurrent reader in the same
+// session never sees a half-written list.
+func writeRowCache(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // pruneRowCaches removes session cache files that have not been written for
@@ -88,7 +132,11 @@ func pruneRowCaches(dir string) {
 // LookupRowNumber returns the full event ID for a 1-based row number
 // from this session's last listing. Returns "" if not found.
 func LookupRowNumber(n int) string {
-	data, err := os.ReadFile(lastListPath())
+	path, err := lastListPath()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}

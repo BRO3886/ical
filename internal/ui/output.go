@@ -20,7 +20,9 @@ import (
 // PrintEvents prints events in the specified format and caches event IDs
 // for row-number-based lookup by show/update/delete.
 func PrintEvents(events []calendar.Event, format string) {
-	SaveLastList(events)
+	if err := SaveLastList(events); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: row numbers from this listing are unavailable: %v\n", err)
+	}
 	switch format {
 	case "json":
 		printEventsJSON(events, os.Stdout)

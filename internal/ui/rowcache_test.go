@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -55,9 +57,13 @@ func TestRowNumbersAreScopedPerSession(t *testing.T) {
 	}
 
 	t.Setenv("TMUX_PANE", "%1")
-	SaveLastList([]calendar.Event{{ID: "pane-one"}})
+	if err := SaveLastList([]calendar.Event{{ID: "pane-one"}}); err != nil {
+		t.Fatalf("SaveLastList: %v", err)
+	}
 	t.Setenv("TMUX_PANE", "%2")
-	SaveLastList([]calendar.Event{{ID: "pane-two"}})
+	if err := SaveLastList([]calendar.Event{{ID: "pane-two"}}); err != nil {
+		t.Fatalf("SaveLastList: %v", err)
+	}
 
 	if got := LookupRowNumber(1); got != "pane-two" {
 		t.Errorf("pane 2 row 1 = %q, want pane-two", got)
@@ -65,5 +71,45 @@ func TestRowNumbersAreScopedPerSession(t *testing.T) {
 	t.Setenv("TMUX_PANE", "%1")
 	if got := LookupRowNumber(1); got != "pane-one" {
 		t.Errorf("pane 1 row 1 = %q, want pane-one", got)
+	}
+}
+
+// A failed write must not leave an older listing behind for row numbers to
+// resolve against.
+func TestSaveRowsFailureRemovesStaleCache(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rows", "session")
+	if err := saveRows(path, []string{"old-listing"}, writeRowCache); err != nil {
+		t.Fatalf("saveRows: %v", err)
+	}
+	errDisk := errors.New("disk full")
+	err := saveRows(path, []string{"new-listing"}, func(string, []byte) error { return errDisk })
+	if !errors.Is(err, errDisk) {
+		t.Fatalf("saveRows error = %v, want %v", err, errDisk)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("stale cache still present (stat err = %v)", err)
+	}
+}
+
+func TestWriteRowCacheReplacesFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rows", "session")
+	for _, want := range []string{"first\n", "second\n"} {
+		if err := writeRowCache(path, []byte(want)); err != nil {
+			t.Fatalf("writeRowCache: %v", err)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("reading cache: %v", err)
+		}
+		if string(got) != want {
+			t.Errorf("cache = %q, want %q", got, want)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatalf("reading dir: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("dir has %d entries, want only the cache file", len(entries))
 	}
 }
