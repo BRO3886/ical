@@ -50,11 +50,42 @@ func normalizeUpdateEnd(event *calendar.Event, input *calendar.UpdateEventInput)
 
 var compoundDurationPart = regexp.MustCompile(`(\d+)([dhm])`)
 
+var durationUnits = map[string]time.Duration{"d": 24 * time.Hour, "h": time.Hour, "m": time.Minute}
+
+const maxDuration = time.Duration(1<<63 - 1)
+
+var leadingCount = regexp.MustCompile(`^\s*(\d+)`)
+
+// singleUnitIntact reports whether d is the count in s times one whole unit.
+// dateparser.ParseAlertDuration does not check for overflow, so a huge count
+// can wrap into a small or negative duration.
+func singleUnitIntact(s string, d time.Duration) bool {
+	m := leadingCount.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	n, err := strconv.ParseInt(m[1], 10, 64)
+	if err != nil {
+		return false
+	}
+	if n == 0 {
+		return d == 0
+	}
+	if d <= 0 || int64(d)%n != 0 {
+		return false
+	}
+	unit := d / time.Duration(n)
+	return unit == time.Minute || unit == time.Hour || unit == 24*time.Hour
+}
+
 // parseDuration parses an alert or travel duration. It accepts everything
-// dateparser.ParseAlertDuration does ("15m", "1h", "2 days") plus compound
+// dateparser.ParseAlertDuration does ("15m", "1h", "2days") plus compound
 // forms such as "1h10m", "2h 15m" and "1d2h".
 func parseDuration(s string) (time.Duration, error) {
 	if d, err := dateparser.ParseAlertDuration(s); err == nil {
+		if !singleUnitIntact(s, d) {
+			return 0, fmt.Errorf("duration %q is too large", s)
+		}
 		return d, nil
 	}
 	compact := strings.ToLower(strings.Join(strings.Fields(s), ""))
@@ -63,18 +94,24 @@ func parseDuration(s string) (time.Duration, error) {
 	var total time.Duration
 	for _, p := range parts {
 		matched += len(p[0])
-		n, _ := strconv.Atoi(p[1])
-		switch p[2] {
-		case "d":
-			total += time.Duration(n) * 24 * time.Hour
-		case "h":
-			total += time.Duration(n) * time.Hour
-		case "m":
-			total += time.Duration(n) * time.Minute
-		}
 	}
 	if len(parts) == 0 || matched != len(compact) {
 		return 0, fmt.Errorf("invalid duration %q (use e.g. 15m, 1h, 1h10m, 1d)", s)
+	}
+	for _, p := range parts {
+		n, err := strconv.ParseInt(p[1], 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("invalid duration %q: %w", s, err)
+		}
+		unit := durationUnits[p[2]]
+		if n > int64(maxDuration/unit) {
+			return 0, fmt.Errorf("duration %q is too large", s)
+		}
+		part := time.Duration(n) * unit
+		if total > maxDuration-part {
+			return 0, fmt.Errorf("duration %q is too large", s)
+		}
+		total += part
 	}
 	return total, nil
 }

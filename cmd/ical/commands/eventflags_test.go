@@ -104,6 +104,15 @@ func TestParseDuration(t *testing.T) {
 		{"soon", 0, true},
 		{"-5m", 0, true},
 		{"1.5h", 0, true},
+		// Large counts must fail instead of wrapping into a small or
+		// negative duration, which would schedule the alert after the event.
+		{"1h153722867280912930m", 0, true},
+		{"1d99999999999999999999h", 0, true},
+		{"106751d106751d", 0, true},
+		{"99999999999999999d", 0, true},
+		{"153722867280912932m", 0, true},
+		{"2days", 48 * time.Hour, false},
+		{"90mins", 90 * time.Minute, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
