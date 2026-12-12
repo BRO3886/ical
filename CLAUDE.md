@@ -92,6 +92,7 @@ ical/
 - `--to` dates: `endOfDayIfMidnight()` bumps midnight to 23:59:59 (in list, search, export, pickEvent)
 - All list/show commands support `-o json|table|plain`. `add`/`update` (and their `-i` forms) honour `-o json` via `ui.printWrittenEvent` (same `toEventJSON` shape as `show`); the invitation notice moves to stderr
 - `--availability busy|free|tentative|unavailable` on `add`/`update` sets "Show As" through go-eventkit v0.18.0 `Availability` inputs. The calendar must support the value (iCloud: busy/free only) or the write fails; not available with `-i`
+- `calendars update`/`delete` resolve targets through `resolveCalendar` (`calendars.go`): `--id` is exact; a name must match exactly one calendar case-insensitively, otherwise `errAmbiguousCalendar` lists each candidate's source and ID. Read-only targets fail with `ErrImmutable` before any write, and `checkCalendarID` verifies the updated calendar's ID. Only the no-argument picker is interactive (#71)
 - Date display: human-readable by default, ISO 8601 in JSON
 - Confirmation prompt for delete, `--force` to skip; batch delete with multiple args
 - Recurrence rules validated via `RecurrenceRule.Validate()` before EventKit call

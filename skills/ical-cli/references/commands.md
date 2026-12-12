@@ -38,10 +38,14 @@ Update an existing calendar (rename, recolor). With no arguments, shows an inter
 ical calendars update "Projects" --title "Archived" --color "#8295AF"
 ical calendars update "Projects" -i
 ical calendars update -i
+ical calendars update --id "<calendar-id>" --title "Archived"
 ```
+
+A calendar name must match exactly one calendar (case-insensitive). Titles can repeat across accounts, so when a name matches several calendars, `update` and `delete` refuse and list each match with its source and ID. Pass `--id <calendar-id>` (from `ical calendars -o json`) to choose one. Read-only calendars are refused before any change.
 
 | Flag              | Short | Description                              | Default |
 | ----------------- | ----- | ---------------------------------------- | ------- |
+| `--id`            | —     | Exact calendar ID (no name matching)     | —       |
 | `--title`         | `-T`  | New calendar title                       | —       |
 | `--color`         | —     | New calendar color (hex)                 | —       |
 | `--interactive`   | `-i`  | Interactive mode with guided prompts     | false   |
@@ -56,10 +60,14 @@ Permanently delete a calendar and all its events. With no arguments, shows an in
 ical calendars delete "Projects"
 ical calendars delete "Projects" --force
 ical calendars delete
+ical calendars delete --id "<calendar-id>" --force
 ```
+
+The same name rules as `update` apply: an ambiguous name is refused, and `--id` picks one calendar exactly.
 
 | Flag      | Short | Description              | Default |
 | --------- | ----- | ------------------------ | ------- |
+| `--id`    | —     | Exact calendar ID (no name matching) | — |
 | `--force` | `-f`  | Skip confirmation prompt | false   |
 
 Aliases: `rm`, `remove`
