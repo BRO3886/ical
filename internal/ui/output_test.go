@@ -28,13 +28,42 @@ func TestPrintWrittenEventJSON(t *testing.T) {
 	for _, verb := range []string{"Created", "Updated"} {
 		t.Run(verb, func(t *testing.T) {
 			var buf bytes.Buffer
-			printWrittenEvent(&buf, verb, e, "json")
+			if err := printWrittenEvent(&buf, verb, e, "json"); err != nil {
+				t.Fatalf("printWrittenEvent: %v", err)
+			}
 			var got map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
 				t.Fatalf("not JSON: %v\n%s", err, buf.String())
 			}
 			if got["id"] != id {
 				t.Errorf("id = %v, want %s", got["id"], id)
+			}
+		})
+	}
+}
+
+// The invitation notice must not corrupt JSON on stdout.
+func TestPrintInvitationSummaryStream(t *testing.T) {
+	tests := []struct {
+		name       string
+		count      int
+		format     string
+		wantStdout bool
+		wantStderr bool
+	}{
+		{"table to stdout", 2, "table", true, false},
+		{"json to stderr", 2, "json", false, true},
+		{"no attendees", 0, "table", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			printInvitationSummary(&out, &errOut, tt.count, tt.format)
+			if (out.Len() > 0) != tt.wantStdout {
+				t.Errorf("stdout = %q", out.String())
+			}
+			if (errOut.Len() > 0) != tt.wantStderr {
+				t.Errorf("stderr = %q", errOut.String())
 			}
 		})
 	}
@@ -359,7 +388,7 @@ func TestMutationOutputFullID(t *testing.T) {
 	event := calendar.Event{ID: id, Title: "Fixture", Calendar: "Test"}
 	for _, tt := range []struct {
 		name  string
-		print func(*calendar.Event, string)
+		print func(*calendar.Event, string) error
 	}{
 		{"created", PrintCreatedEvent},
 		{"updated", PrintUpdatedEvent},
@@ -373,7 +402,9 @@ func TestMutationOutputFullID(t *testing.T) {
 			stdout := os.Stdout
 			t.Cleanup(func() { os.Stdout = stdout })
 			os.Stdout = w
-			tt.print(&event, "table")
+			if err := tt.print(&event, "table"); err != nil {
+				t.Fatalf("print: %v", err)
+			}
 			os.Stdout = stdout
 			if err := w.Close(); err != nil {
 				t.Fatalf("closing output pipe: %v", err)

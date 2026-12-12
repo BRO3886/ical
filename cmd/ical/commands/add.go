@@ -157,10 +157,10 @@ var addCmd = &cobra.Command{
 			return fmt.Errorf("failed to create event: %w", err)
 		}
 
-		ui.PrintCreatedEvent(event, outputFormat)
-		if outputFormat != "json" {
-			ui.PrintInvitationSummary(len(input.Attendees))
+		if err := ui.PrintCreatedEvent(event, outputFormat); err != nil {
+			return err
 		}
+		ui.PrintInvitationSummary(len(input.Attendees), outputFormat)
 		return nil
 	},
 }
@@ -478,8 +478,7 @@ func runAddInteractive() error {
 	}
 
 	fmt.Println()
-	ui.PrintCreatedEvent(event, outputFormat)
-	return nil
+	return ui.PrintCreatedEvent(event, outputFormat)
 }
 
 // buildRecurrenceRule builds the recurrence rule from the addRepeat* globals.
