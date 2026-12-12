@@ -90,7 +90,7 @@ ical/
 - **Recurring writes must target the occurrence** (`cmd/ical/commands/occurrence.go`): every occurrence shares the series ID (detached ones append `/RID=…`; `seriesID()` strips it), and an ID lookup always yields the first occurrence. Rows cache `ID<TAB>occurrenceDate`; update/delete go through `updateEvent`/`deleteEvent`, which call go-eventkit's `UpdateEventOccurrence`/`DeleteEventOccurrence` unless `--span all`. `--occurrence <date>` picks one with `--id`
 - All-day `--end` is inclusive on `add`, `add -i`, `update` and `update -i` (`allDayEnd`/`normalizeUpdateEnd` in `eventflags.go` store 23:59:59 of the named day). This changed `add`, which used to be exclusive
 - `--to` dates: `endOfDayIfMidnight()` bumps midnight to 23:59:59 (in list, search, export, pickEvent)
-- All list/show commands support `-o json|table|plain`
+- All list/show commands support `-o json|table|plain`. `add`/`update` (and their `-i` forms) honour `-o json` via `ui.printWrittenEvent` (same `toEventJSON` shape as `show`); the invitation notice moves to stderr
 - Date display: human-readable by default, ISO 8601 in JSON
 - Confirmation prompt for delete, `--force` to skip; batch delete with multiple args
 - Recurrence rules validated via `RecurrenceRule.Validate()` before EventKit call

@@ -613,23 +613,48 @@ func truncate(s string, max int) string {
 }
 
 // PrintCreatedEvent prints summary info for a newly created event.
-func PrintCreatedEvent(e *calendar.Event) {
+func PrintCreatedEvent(e *calendar.Event, format string) error {
+	return printWrittenEvent(os.Stdout, "Created", e, format)
+}
+
+// printWrittenEvent prints a created or updated event. The ID is always the
+// full identifier: the prefix before ":" is shared by every event in a
+// source, so a truncated ID resolves to an arbitrary event.
+func printWrittenEvent(w io.Writer, verb string, e *calendar.Event, format string) error {
+	if format == "json" {
+		data, err := json.MarshalIndent(toEventJSON(*e), "", "  ")
+		if err != nil {
+			return fmt.Errorf("encoding event as JSON: %w", err)
+		}
+		_, err = fmt.Fprintln(w, string(data))
+		return err
+	}
 	start := localizeTime(e.StartDate, e.TimeZone)
 	end := localizeTime(e.EndDate, e.TimeZone)
 	green := color.New(color.FgGreen, color.Bold)
-	green.Print("Created: ")
-	fmt.Printf("%s\n", e.Title)
-	fmt.Printf("  Calendar: %s\n", e.Calendar)
-	fmt.Printf("  When:     %s\n", dateparser.FormatTimeRange(start, end, e.AllDay))
-	fmt.Printf("  ID:       %s\n", e.ID)
+	green.Fprint(w, verb+": ")
+	fmt.Fprintf(w, "%s\n", e.Title)
+	fmt.Fprintf(w, "  Calendar: %s\n", e.Calendar)
+	fmt.Fprintf(w, "  When:     %s\n", dateparser.FormatTimeRange(start, end, e.AllDay))
+	fmt.Fprintf(w, "  ID:       %s\n", e.ID)
+	return nil
 }
 
-// PrintInvitationSummary prints a notice when attendees were requested.
-func PrintInvitationSummary(count int) {
+// PrintInvitationSummary prints a notice when attendees were requested. With
+// JSON output it goes to stderr so stdout stays a single JSON document.
+func PrintInvitationSummary(count int, format string) {
+	printInvitationSummary(os.Stdout, os.Stderr, count, format)
+}
+
+func printInvitationSummary(stdout, stderr io.Writer, count int, format string) {
 	if count <= 0 {
 		return
 	}
-	fmt.Printf("Invited %d attendee(s); invitations are sent by the calendar account.\n", count)
+	w := stdout
+	if format == "json" {
+		w = stderr
+	}
+	fmt.Fprintf(w, "Invited %d attendee(s); invitations are sent by the calendar account.\n", count)
 }
 
 // PrintCreatedCalendar prints summary info for a newly created calendar.
@@ -657,13 +682,6 @@ func PrintUpdatedCalendar(c *calendar.Calendar) {
 }
 
 // PrintUpdatedEvent prints summary info for an updated event.
-func PrintUpdatedEvent(e *calendar.Event) {
-	start := localizeTime(e.StartDate, e.TimeZone)
-	end := localizeTime(e.EndDate, e.TimeZone)
-	green := color.New(color.FgGreen, color.Bold)
-	green.Print("Updated: ")
-	fmt.Printf("%s\n", e.Title)
-	fmt.Printf("  Calendar: %s\n", e.Calendar)
-	fmt.Printf("  When:     %s\n", dateparser.FormatTimeRange(start, end, e.AllDay))
-	fmt.Printf("  ID:       %s\n", e.ID)
+func PrintUpdatedEvent(e *calendar.Event, format string) error {
+	return printWrittenEvent(os.Stdout, "Updated", e, format)
 }

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"strings"
@@ -10,6 +12,62 @@ import (
 	"github.com/BRO3886/go-eventkit"
 	"github.com/BRO3886/go-eventkit/calendar"
 )
+
+// With -o json, add/update emit the written event in the same shape as
+// `show -o json`, so scripts can capture the full ID without parsing text.
+func TestPrintWrittenEventJSON(t *testing.T) {
+	const id = "448B255C-4738-4E0B-9A11-5C1E7E0F2B6D:8F1D2C3B-AAAA-BBBB-CCCC-DDDDEEEEFFFF"
+	e := &calendar.Event{
+		ID:        id,
+		Title:     "Dentist",
+		Calendar:  "Family",
+		StartDate: time.Date(2026, 10, 1, 13, 0, 0, 0, time.UTC),
+		EndDate:   time.Date(2026, 10, 1, 14, 0, 0, 0, time.UTC),
+	}
+
+	for _, verb := range []string{"Created", "Updated"} {
+		t.Run(verb, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := printWrittenEvent(&buf, verb, e, "json"); err != nil {
+				t.Fatalf("printWrittenEvent: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+				t.Fatalf("not JSON: %v\n%s", err, buf.String())
+			}
+			if got["id"] != id {
+				t.Errorf("id = %v, want %s", got["id"], id)
+			}
+		})
+	}
+}
+
+// The invitation notice must not corrupt JSON on stdout.
+func TestPrintInvitationSummaryStream(t *testing.T) {
+	tests := []struct {
+		name       string
+		count      int
+		format     string
+		wantStdout bool
+		wantStderr bool
+	}{
+		{"table to stdout", 2, "table", true, false},
+		{"json to stderr", 2, "json", false, true},
+		{"no attendees", 0, "table", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			printInvitationSummary(&out, &errOut, tt.count, tt.format)
+			if (out.Len() > 0) != tt.wantStdout {
+				t.Errorf("stdout = %q", out.String())
+			}
+			if (errOut.Len() > 0) != tt.wantStderr {
+				t.Errorf("stderr = %q", errOut.String())
+			}
+		})
+	}
+}
 
 func TestFormatRecurrenceRule(t *testing.T) {
 	until := time.Date(2027, 3, 15, 0, 0, 0, 0, time.UTC)
@@ -330,7 +388,7 @@ func TestMutationOutputFullID(t *testing.T) {
 	event := calendar.Event{ID: id, Title: "Fixture", Calendar: "Test"}
 	for _, tt := range []struct {
 		name  string
-		print func(*calendar.Event)
+		print func(*calendar.Event, string) error
 	}{
 		{"created", PrintCreatedEvent},
 		{"updated", PrintUpdatedEvent},
@@ -344,7 +402,9 @@ func TestMutationOutputFullID(t *testing.T) {
 			stdout := os.Stdout
 			t.Cleanup(func() { os.Stdout = stdout })
 			os.Stdout = w
-			tt.print(&event)
+			if err := tt.print(&event, "table"); err != nil {
+				t.Fatalf("print: %v", err)
+			}
 			os.Stdout = stdout
 			if err := w.Close(); err != nil {
 				t.Fatalf("closing output pipe: %v", err)

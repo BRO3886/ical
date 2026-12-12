@@ -91,7 +91,7 @@ Row numbers are cached per session and stay valid until the next listing command
 - **`ical search` defaults to 30 days either side of today.** An empty result prints the searched range on stderr; pass `--from/--to` for anything further out.
 - **JSON times are UTC** (`...Z`) with the event's `timezone` alongside. Convert with an IANA zone, not a fixed offset.
 - **Timezone abbreviations (EST, CDT, BST, IST...) are rejected** inside date strings. Use `--timezone America/New_York` instead, with IANA names.
-- **Event IDs are calendar-scoped.** The UUID before `:` is the calendar ID shared by every event in that calendar. Short prefixes cannot disambiguate events within one calendar — prefer row numbers or `--id "<full>"`.
+- **Event IDs are calendar-scoped.** The UUID before `:` is the calendar ID shared by every event in that calendar. Short prefixes cannot disambiguate events within one calendar — prefer row numbers or `--id "<full>"`. `ical add` and `ical update` print the full ID (and the full event with `-o json`), so capture it from there.
 - **Inviting attendees sends real email.** `ical add --invite a@x.com` adds the person and the calendar account dispatches an invitation on save — there is no dry-run. Only invite addresses the user actually intends to notify. The organizer (the user) is added automatically, so a 1-invitee event shows 2 attendees.
 - **`--invite` is repeatable; one address per flag.** `--invite a@x.com --invite "Bob <b@y.com>"`. Do NOT pack multiple addresses into one value (`--invite "a@x.com,b@y.com"`) — that's rejected. Accepts a bare email or `Name <email>`.
 - **The `--attendee` flag on list/search is a read-only filter, not an invite.** Use `--invite` on `add` or `update` to invite.
