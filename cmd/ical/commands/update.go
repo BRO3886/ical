@@ -24,6 +24,7 @@ var (
 	updateURL            string
 	updateAlerts         []string
 	updateTimezone       string
+	updateAvailability   string
 	updateSpan           string
 	updateRepeat         string
 	updateRepeatInterval int
@@ -56,6 +57,9 @@ future (this and later occurrences), or all (the whole series).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if updateInteractive && cmd.Flags().Changed("invite") {
 			return fmt.Errorf("--invite is not supported in interactive mode (-i); pass it on the non-interactive command line")
+		}
+		if updateInteractive && cmd.Flags().Changed("availability") {
+			return fmt.Errorf("--availability is not supported in interactive mode (-i); pass it on the non-interactive command line")
 		}
 		attendees, err := parseAttendees(updateInvite)
 		if err != nil {
@@ -163,6 +167,13 @@ future (this and later occurrences), or all (the whole series).`,
 			}
 			input.TimeZone = strPtr(updateTimezone)
 		}
+		if cmd.Flags().Changed("availability") {
+			a, err := parseAvailability(updateAvailability)
+			if err != nil {
+				return err
+			}
+			input.Availability = &a
+		}
 		if cmd.Flags().Changed("alert") {
 			if len(updateAlerts) == 1 && updateAlerts[0] == "none" {
 				empty := []calendar.Alert{}
@@ -231,6 +242,7 @@ func init() {
 	updateCmd.Flags().StringVar(&updateTravel, "travel", "", "Travel time before the event (e.g. 30m, 1h10m; none to clear)")
 	updateCmd.Flags().StringVar(&updateSpan, "span", "this", "For recurring events: this, future, or all")
 	updateCmd.Flags().StringVar(&updateOccurrence, "occurrence", "", "For recurring events: the occurrence to change, by original date (or date and time)")
+	updateCmd.Flags().StringVar(&updateAvailability, "availability", "", "Show as: busy, free, tentative, unavailable (calendar must support it)")
 	updateCmd.Flags().StringVarP(&updateRepeat, "repeat", "r", "", "Set/change recurrence (none to remove)")
 	updateCmd.Flags().IntVar(&updateRepeatInterval, "repeat-interval", 1, "Change recurrence interval")
 	updateCmd.Flags().StringVar(&updateRepeatUntil, "repeat-until", "", "Change recurrence end date")
