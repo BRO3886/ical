@@ -118,7 +118,7 @@ func findEventByPrefix(client eventLookup, input string) (*calendar.Event, error
 		if row, ok := ui.LookupRow(n); ok {
 			var event *calendar.Event
 			var err error
-			if row.Occurrence != nil {
+			if row.Occurrence != nil && !isDetachedID(row.ID) {
 				// A recurring row: resolve the occurrence it showed, not the
 				// series' first occurrence.
 				event, err = fetchOccurrence(client, row.ID, *row.Occurrence, false)

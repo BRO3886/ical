@@ -22,6 +22,12 @@ func seriesID(id string) string {
 	return base
 }
 
+// isDetachedID reports whether id names one detached occurrence. Those IDs
+// are unique, so an exact lookup finds the occurrence wherever it was moved.
+func isDetachedID(id string) bool {
+	return strings.Contains(id, "/RID=")
+}
+
 // occurrenceTarget returns the occurrence a write to e should target, or nil
 // to act on the event as its ID resolves (the series' first occurrence).
 // --span all always acts on the series as a whole.
@@ -44,6 +50,7 @@ func findOccurrence(events []calendar.Event, id string, at time.Time, wholeDay b
 
 	series := seriesID(id)
 	var matches []*calendar.Event
+	var starts []time.Time
 	for i := range events {
 		e := &events[i]
 		if seriesID(e.ID) != series {
@@ -56,9 +63,11 @@ func findOccurrence(events []calendar.Event, id string, at time.Time, wholeDay b
 		if wholeDay {
 			if !occ.Before(dayStart) && occ.Before(dayEnd) {
 				matches = append(matches, e)
+				starts = append(starts, occ)
 			}
 		} else if occ.Sub(at).Abs() < time.Second {
 			matches = append(matches, e)
+			starts = append(starts, occ)
 		}
 	}
 
@@ -66,10 +75,10 @@ func findOccurrence(events []calendar.Event, id string, at time.Time, wholeDay b
 	case 1:
 		return matches[0], nil
 	case 0:
-		return nil, fmt.Errorf("no occurrence of this event at %s", at.Format("2006-01-02 15:04"))
+		return nil, fmt.Errorf("no occurrence of this event at %s: %w", at.Format("2006-01-02 15:04"), calendar.ErrNotFound)
 	default:
 		return nil, fmt.Errorf("%d occurrences on %s; pass a time too, e.g. --occurrence \"%s\"",
-			len(matches), at.Format("2006-01-02"), matches[0].OccurrenceDate.In(at.Location()).Format("2006-01-02 15:04"))
+			len(matches), at.Format("2006-01-02"), starts[0].In(at.Location()).Format("2006-01-02 15:04"))
 	}
 }
 

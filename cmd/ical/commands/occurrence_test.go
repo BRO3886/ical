@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -125,5 +126,39 @@ func TestFindOccurrence(t *testing.T) {
 				t.Errorf("got %q, want %q", got.Title, tt.want)
 			}
 		})
+	}
+}
+
+// Occurrences without an OccurrenceDate fall back to their start; the
+// ambiguity error must not dereference the missing date.
+func TestFindOccurrenceAmbiguousWithoutOccurrenceDate(t *testing.T) {
+	day := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	events := []calendar.Event{
+		{ID: "T", Recurring: true, StartDate: day},
+		{ID: "T", Recurring: true, StartDate: day.Add(8 * time.Hour)},
+	}
+	_, err := findOccurrence(events, "T", day, true)
+	if err == nil {
+		t.Fatal("want ambiguity error")
+	}
+}
+
+func TestFindOccurrenceMissingIsNotFound(t *testing.T) {
+	occ := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	events := []calendar.Event{{ID: "S", Recurring: true, StartDate: occ, OccurrenceDate: &occ}}
+	_, err := findOccurrence(events, "S", occ.AddDate(0, 0, 1), false)
+	if !errors.Is(err, calendar.ErrNotFound) {
+		t.Errorf("error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestIsDetachedID(t *testing.T) {
+	for in, want := range map[string]bool{
+		"CAL:EVT":               false,
+		"CAL:EVT/RID=812984400": true,
+	} {
+		if got := isDetachedID(in); got != want {
+			t.Errorf("isDetachedID(%q) = %v, want %v", in, got, want)
+		}
 	}
 }
