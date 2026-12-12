@@ -98,12 +98,18 @@ ical calendars update "Projects" -i
 
 # Interactive picker (no argument)
 ical calendars update -i
+
+# Exact calendar ID, when a name matches more than one calendar
+ical calendars update --id "<calendar-id>" --title "Archived"
 ```
+
+A calendar name must match exactly one calendar (case-insensitive). Titles can repeat across accounts, so when a name matches several calendars, `update` and `delete` refuse and list each match with its source and ID. Pass `--id <calendar-id>` (from `ical calendars -o json`) to choose one. Read-only calendars are refused before any change.
 
 #### Flags
 
 | Flag              | Short | Description                                  |
 |-------------------|-------|----------------------------------------------|
+| `--id`            |       | Exact calendar ID (no name matching)         |
 | `--title`         | `-T`  | New calendar title                           |
 | `--color`         |       | New calendar color (hex, e.g., "#42D692")    |
 | `--interactive`   | `-i`  | Interactive mode with guided prompts         |
@@ -125,12 +131,18 @@ ical calendars delete "Projects" --force
 
 # Interactive picker (no argument)
 ical calendars delete
+
+# Exact calendar ID
+ical calendars delete --id "<calendar-id>" --force
 ```
+
+The same name rules as `update` apply: an ambiguous name is refused, and `--id` picks one calendar exactly.
 
 #### Flags
 
 | Flag      | Short | Description                |
 |-----------|-------|----------------------------|
+| `--id`    |       | Exact calendar ID          |
 | `--force` | `-f`  | Skip confirmation prompt   |
 
 Subscribed and birthday calendars cannot be deleted (immutable).

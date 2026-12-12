@@ -173,7 +173,12 @@ ical calendars delete "Projects"
 
 # Delete without confirmation
 ical calendars delete "Projects" -f
+
+# Target an exact calendar when several share a name
+ical calendars delete --id "<calendar-id>" -f
 ```
+
+A calendar name must match exactly one calendar. When several calendars share the name (for example, in different accounts), `update` and `delete` refuse, list each match with its source and ID, and ask for `--id`.
 
 ## Event Listing
 

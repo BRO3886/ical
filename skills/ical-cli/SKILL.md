@@ -182,9 +182,12 @@ Rule of thumb: passing **any** `--alert` gives you exactly those alerts. Passing
 ```bash
 ical calendars                                              # list (alias: cals)
 ical calendars create "Projects" --source iCloud --color "#FF6961"
-ical calendars update "Projects" --name "Side projects"
+ical calendars update "Projects" --title "Side projects"
 ical calendars delete "Projects" --force
+ical calendars delete --id "<calendar-id>" --force          # when a name matches several calendars
 ```
+
+`update`/`delete` refuse a name that matches more than one calendar (titles repeat across accounts) and print each candidate's source and ID; retry with `--id`.
 
 `create` requires `--source`. Valid sources come from existing calendars — inspect `ical calendars -o json | jq -r '.[].source' | sort -u` to discover them on the user's machine.
 

@@ -237,6 +237,7 @@ var (
 	calUpdateTitle       string
 	calUpdateColor       string
 	calUpdateInteractive bool
+	calUpdateID          string
 )
 
 var calendarsUpdateCmd = &cobra.Command{
@@ -246,6 +247,8 @@ var calendarsUpdateCmd = &cobra.Command{
 	Long: `Updates an existing calendar. Only specified fields are changed.
 
 With no arguments, shows an interactive picker to select the calendar.
+A name must match exactly one calendar (case-insensitive); when several
+calendars share it, the command lists them and asks for --id.
 Use -i for interactive mode with guided prompts.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -254,7 +257,7 @@ Use -i for interactive mode with guided prompts.`,
 			return handleClientError(err)
 		}
 
-		cal, err := pickCalendar(client, args)
+		cal, err := pickCalendar(client, args, calUpdateID)
 		if err != nil {
 			return err
 		}
@@ -289,6 +292,9 @@ Use -i for interactive mode with guided prompts.`,
 			}
 			return fmt.Errorf("failed to update calendar: %w", err)
 		}
+		if err := checkCalendarID(cal.ID, updated); err != nil {
+			return fmt.Errorf("update calendar: %w", err)
+		}
 
 		ui.PrintUpdatedCalendar(updated)
 		return nil
@@ -299,6 +305,7 @@ func init() {
 	calendarsUpdateCmd.Flags().StringVarP(&calUpdateTitle, "title", "T", "", "New calendar title")
 	calendarsUpdateCmd.Flags().StringVar(&calUpdateColor, "color", "", "New calendar color (hex, e.g., '#FF6961')")
 	calendarsUpdateCmd.Flags().BoolVarP(&calUpdateInteractive, "interactive", "i", false, "Interactive mode with guided prompts")
+	calendarsUpdateCmd.Flags().StringVar(&calUpdateID, "id", "", "Exact calendar ID (from 'ical calendars -o json')")
 
 	calendarsCmd.AddCommand(calendarsUpdateCmd)
 }
@@ -371,6 +378,10 @@ func runCalUpdateInteractive(client *calendar.Client, cal *calendar.Calendar) er
 		return fmt.Errorf("failed to update calendar: %w", err)
 	}
 
+	if err := checkCalendarID(cal.ID, updated); err != nil {
+		return fmt.Errorf("update calendar: %w", err)
+	}
+
 	fmt.Println()
 	ui.PrintUpdatedCalendar(updated)
 	return nil
@@ -380,6 +391,7 @@ func runCalUpdateInteractive(client *calendar.Client, cal *calendar.Calendar) er
 
 var (
 	calDeleteForce bool
+	calDeleteID    string
 )
 
 var calendarsDeleteCmd = &cobra.Command{
@@ -389,6 +401,8 @@ var calendarsDeleteCmd = &cobra.Command{
 	Long: `Permanently deletes a calendar and all its events.
 
 With no arguments, shows an interactive picker to select the calendar.
+A name must match exactly one calendar (case-insensitive); when several
+calendars share it, the command lists them and asks for --id.
 Asks for confirmation by default. Use --force to skip.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -397,7 +411,7 @@ Asks for confirmation by default. Use --force to skip.`,
 			return handleClientError(err)
 		}
 
-		cal, err := pickCalendar(client, args)
+		cal, err := pickCalendar(client, args, calDeleteID)
 		if err != nil {
 			return err
 		}
@@ -408,7 +422,7 @@ Asks for confirmation by default. Use --force to skip.`,
 		if !calDeleteForce {
 			red := color.New(color.FgRed, color.Bold)
 			red.Printf("Delete calendar: ")
-			fmt.Printf("%s (%s)\n", cal.Title, cal.Source)
+			fmt.Printf("%s (%s, %s)\n", cal.Title, cal.Source, cal.ID)
 			fmt.Println("This will permanently delete the calendar and ALL its events.")
 			fmt.Print("Are you sure? [y/N] ")
 			reader := bufio.NewReader(os.Stdin)
@@ -436,27 +450,85 @@ Asks for confirmation by default. Use --force to skip.`,
 
 func init() {
 	calendarsDeleteCmd.Flags().BoolVarP(&calDeleteForce, "force", "f", false, "Skip confirmation prompt")
+	calendarsDeleteCmd.Flags().StringVar(&calDeleteID, "id", "", "Exact calendar ID (from 'ical calendars -o json')")
 
 	calendarsCmd.AddCommand(calendarsDeleteCmd)
 }
 
 // --- shared helpers ---
 
-// pickCalendar finds a calendar by name argument or shows an interactive picker.
-func pickCalendar(client *calendar.Client, args []string) (*calendar.Calendar, error) {
+// errAmbiguousCalendar marks a title that matches more than one calendar.
+var errAmbiguousCalendar = errors.New("ambiguous calendar title")
+
+// resolveCalendar picks the calendar a mutation targets: by exact ID when id
+// is set, otherwise by case-insensitive title. Calendar titles are not unique
+// across accounts, so a title that matches more than one calendar is refused
+// instead of guessed. Read-only calendars are refused before any write.
+func resolveCalendar(cals []calendar.Calendar, title, id string) (*calendar.Calendar, error) {
+	if id != "" {
+		for i := range cals {
+			if cals[i].ID == id {
+				return writableCalendar(&cals[i])
+			}
+		}
+		return nil, fmt.Errorf("no calendar with ID %q: %w", id, calendar.ErrNotFound)
+	}
+
+	var matches []*calendar.Calendar
+	for i := range cals {
+		if strings.EqualFold(cals[i].Title, title) {
+			matches = append(matches, &cals[i])
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return nil, fmt.Errorf("no calendar found with name %q: %w", title, calendar.ErrNotFound)
+	case 1:
+		return writableCalendar(matches[0])
+	}
+
+	var b strings.Builder
+	for _, c := range matches {
+		fmt.Fprintf(&b, "\n  %s (%s) --id %s", c.Title, c.Source, c.ID)
+	}
+	return nil, fmt.Errorf("%w: %q matches %d calendars; pass --id to choose one:%s", errAmbiguousCalendar, title, len(matches), b.String())
+}
+
+func writableCalendar(c *calendar.Calendar) (*calendar.Calendar, error) {
+	if c.ReadOnly {
+		return nil, fmt.Errorf("calendar %q (%s) is read-only: %w", c.Title, c.Source, calendar.ErrImmutable)
+	}
+	return c, nil
+}
+
+// checkCalendarID confirms a mutation acted on the calendar it was aimed at.
+func checkCalendarID(want string, got *calendar.Calendar) error {
+	if got == nil {
+		return fmt.Errorf("calendar %s: no calendar returned", want)
+	}
+	if got.ID != want {
+		return fmt.Errorf("calendar %s: EventKit returned calendar %s", want, got.ID)
+	}
+	return nil
+}
+
+// pickCalendar resolves the target calendar from --id, a title argument, or,
+// when neither is given, an interactive picker.
+func pickCalendar(client *calendar.Client, args []string, id string) (*calendar.Calendar, error) {
+	if id != "" && len(args) > 0 {
+		return nil, fmt.Errorf("pass either a calendar name or --id, not both")
+	}
 	cals, err := client.Calendars()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list calendars: %w", err)
 	}
 
-	if len(args) == 1 {
-		name := args[0]
-		for _, c := range cals {
-			if strings.EqualFold(c.Title, name) {
-				return &c, nil
-			}
+	if id != "" || len(args) == 1 {
+		title := ""
+		if len(args) == 1 {
+			title = args[0]
 		}
-		return nil, fmt.Errorf("no calendar found with name %q", name)
+		return resolveCalendar(cals, title, id)
 	}
 
 	// Interactive picker — only show writable calendars
