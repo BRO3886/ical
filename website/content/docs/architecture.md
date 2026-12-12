@@ -126,7 +126,7 @@ not run Homebrew or search PATH. `internal/ui.PrintNotices` only renders the dat
 
 ICS import resolves `TZID` values with the system time zone database. UTC values
 with a `Z` suffix remain UTC; floating date-times use the local system zone.
-All-day dates remain dates. During a daylight saving overlap, the first occurrence
+All-day `DATE` values are read as local calendar days. During a daylight saving overlap, the first occurrence
 is used; during a gap, the offset before the gap is used, as RFC 5545 requires.
 Custom `VTIMEZONE` definitions are not interpreted and do not override system zones.
 Unknown zone identifiers fail parsing before any events are created.

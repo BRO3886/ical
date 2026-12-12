@@ -146,7 +146,8 @@ make completions                 # bash/zsh/fish
 
 ## Import, Selection, and Notice Contracts
 
-- Import supports JSON, CSV, and ICS. ICS uses system TZID rules; floating times use the local zone. Custom VTIMEZONE definitions are ignored; unknown zones fail before writes. `import --no-alert` clears imported alarms and suppresses calendar defaults.
+- Import supports JSON, CSV, and ICS. ICS uses system TZID rules; floating times use the local zone; `DATE` values are local civil days. Custom VTIMEZONE definitions are ignored; unknown zones fail before writes. `import --no-alert` clears imported alarms and suppresses calendar defaults.
+- ICS export: all-day dates come from the local day (EventKit ends all-day events at 23:59:59, so `DTEND` is the next day). `export.ResolveSeriesMasters` swaps each series' first listed occurrence for `client.Event(id)` (the real series start) before `export.ICS` writes one master per series; detached occurrences (reported with `Recurring=false`, `IsDetached=true`, `/RID=` IDs) become `RECURRENCE-ID` VEVENTs. Import does not apply `RECURRENCE-ID`.
 - Exact lookup checks the returned full ID for explicit `--id`, cached rows, and picker selections. Stale cached rows fail without fallback. Create/update summaries print full IDs. Positional prefixes must resolve uniquely in the one-year-before/after search window.
 - The command layer collects `ui.Notices` and detects Homebrew from the symlink-resolved executable (`Cellar/ical/<version>/bin/ical`). `ui.PrintNotices` renders them. Homebrew installs get `brew upgrade ical`; other paths retain the curl instruction.
 
