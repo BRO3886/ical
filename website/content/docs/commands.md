@@ -323,6 +323,8 @@ ical add "NYC Meeting" -s "tomorrow 2pm" -e "tomorrow 3pm" \
   --timezone "America/New_York" -c Work
 ```
 
+> **Behavior change:** `ical add --all-day --end` is now the **last day** of the event, inclusive, the same as `ical update --end` and `list --to`. `--start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Before, `add` treated `--end` as exclusive, so scripts that passed the day after the last day now get one extra day. Without `--end`, an all-day event covers its start day.
+
 ### Interactive Mode
 
 The `-i` flag launches a guided form where you fill in each field step by step. The form uses the Catppuccin theme and supports calendar selection from a dropdown.

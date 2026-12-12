@@ -218,6 +218,9 @@ ical add "Team Standup" -s "tomorrow 9am" -e "tomorrow 9:30am" -c Work
 # All-day event
 ical add "Company Holiday" -s 2026-03-15 --all-day -c Work
 
+# Multi-day all-day event: --end is the last day (Fri–Sun)
+ical add "Show Weekend" -s 2026-12-11 -e 2026-12-13 --all-day
+
 # With location and alerts
 # Passing any --alert gives the event exactly those alerts — the calendar's
 # default alerts are not merged in. Omit --alert to inherit the default,
@@ -240,6 +243,8 @@ ical add "Daily Standup" -s "tomorrow 9am" -e "tomorrow 9:15am" \
 ical add "NYC Meeting" -s "tomorrow 2pm" -e "tomorrow 3pm" \
   --timezone "America/New_York" -c Work
 ```
+
+> **Behavior change:** `ical add --all-day --end` is now the **last day** of the event, inclusive, the same as `ical update --end` and `list --to`. `--start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Before, `add` treated `--end` as exclusive, so scripts that passed the day after the last day now get one extra day. Without `--end`, an all-day event covers its start day.
 
 ## Updating Events
 

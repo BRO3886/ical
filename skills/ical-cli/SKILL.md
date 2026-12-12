@@ -86,7 +86,7 @@ Row numbers are cached per session and stay valid until the next listing command
 - **`--id` and positional event args are mutually exclusive.** Pass one or the other.
 - **Every occurrence of a recurring series shares one ID** (detached ones add `/RID=…`). A row number targets the occurrence that row showed. With `--id`, add `--occurrence <date>` (or `"<date> <time>"` when a day has several) to `show`/`update`/`delete`; without it, the series' first occurrence is used. `--span this|future|all` sets the scope from there.
 - **`--repeat-days` only applies to `--repeat weekly`.** With any other frequency the CLI errors out. The recurrence engine silently discards the days otherwise.
-- **All-day `--end` is the last day, inclusive**, on both `add` and `update`: `--all-day --start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Omit `--end` for a single day.
+- **All-day `--end` is the last day, inclusive**, on both `add` and `update` (changed for `add`: older versions treated it as exclusive): `--all-day --start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Omit `--end` for a single day.
 - **All-day events get the calendar's default all-day alert** (iCloud: 9 AM the day before) unless you pass `--alert` or `--no-alert`.
 - **`ical search` defaults to 30 days either side of today.** An empty result prints the searched range on stderr; pass `--from/--to` for anything further out.
 - **JSON times are UTC** (`...Z`) with the event's `timezone` alongside. Convert with an IANA zone, not a fixed offset.
