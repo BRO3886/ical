@@ -546,6 +546,13 @@ ical export --format ics --output-file calendar.ics
 - **CSV**: Tabular format suitable for spreadsheets
 - **ICS**: RFC 5545 iCalendar format, compatible with any calendar app
 
+ICS export writes all-day events as local calendar dates with an exclusive
+`DTEND`. Each recurring series is written once, as the series master with its
+`RRULE` and its real first date, even when that date falls before `--from`.
+An occurrence edited on its own becomes a separate `VEVENT` with a
+`RECURRENCE-ID`. `ical import` does not apply `RECURRENCE-ID`, so importing
+such a file adds the edited occurrence as a standalone event beside the series.
+
 ---
 
 ## ical import
@@ -572,7 +579,7 @@ The format is auto-detected from the file extension (`.json`, `.csv`, or `.ics`)
 
 ICS import resolves `TZID` values with the system time zone database. UTC values
 with a `Z` suffix remain UTC; floating date-times use the local system zone.
-All-day dates remain dates. During a daylight saving overlap, the first occurrence
+All-day `DATE` values are read as local calendar days. During a daylight saving overlap, the first occurrence
 is used; during a gap, the offset before the gap is used, as RFC 5545 requires.
 Custom `VTIMEZONE` definitions are not interpreted and do not override system zones.
 Unknown zone identifiers fail parsing before any events are created.

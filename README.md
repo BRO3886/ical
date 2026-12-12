@@ -339,10 +339,17 @@ ical import calendar.ics -c Personal --no-alert
 ical import events.json --dry-run
 ```
 
+ICS export writes all-day events as local calendar dates with an exclusive
+`DTEND`. Each recurring series is written once, as the series master with its
+`RRULE` and its real first date, even when that date falls before `--from`.
+An occurrence edited on its own becomes a separate `VEVENT` with a
+`RECURRENCE-ID`. `ical import` does not apply `RECURRENCE-ID`, so importing
+such a file adds the edited occurrence as a standalone event beside the series.
+
 ICS import resolves `TZID` values such as `America/New_York` with the system
 time zone database. It preserves the event time zone and applies daylight saving
 time for the event date. Times with a `Z` suffix remain UTC. Times without a
-`TZID` or `Z` suffix use the local system time zone. All-day dates remain dates.
+`TZID` or `Z` suffix use the local system time zone. All-day `DATE` values are read as local calendar days.
 Custom `VTIMEZONE` definitions are not interpreted; unknown zone identifiers
 return an error before any events are created. An embedded definition does not
 override the system rules for a known identifier.
