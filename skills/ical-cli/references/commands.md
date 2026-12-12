@@ -250,7 +250,8 @@ ical update --id "577B8983-DF44:ABC123" --title "New title"  # Exact ID (agents:
 | `--url`             | `-u`  | New URL (empty string to clear)              | —       |
 | `--alert`           | —     | Replace alerts (repeatable, `none` to clear) | —       |
 | `--timezone`        | —     | New IANA timezone                            | —       |
-| `--span`            | —     | For recurring: "this" or "future"            | this    |
+| `--span`            | —     | For recurring: "this", "future", or "all" (whole series) | this    |
+| `--occurrence`      | —     | With `--id`: pick an occurrence by original date (add a time if a day has several) | first occurrence |
 | `--repeat`          | `-r`  | Set/change recurrence ("none" to remove)     | —       |
 | `--repeat-interval` | —     | Change recurrence interval                   | 1       |
 | `--repeat-until`    | —     | Change recurrence end date                   | —       |
@@ -288,6 +289,7 @@ ical delete --id "577B8983-DF44:ABC123" --force   # Exact event ID (agents: use 
 | `--id`    | —     | Full event ID (exact match, no prefix search) | —       |
 | `--force` | `-f`  | Skip confirmation prompt                     | false   |
 | `--span`  | —     | For recurring: "this", "future", or "all" (whole series) | this    |
+| `--occurrence` | — | With `--id`: pick an occurrence by original date (add a time if a day has several) | first occurrence |
 | `--from`  | —     | Start date for event picker                  | Today   |
 | `--to`    | —     | End date for event picker                    | —       |
 | `--days`  | `-d`  | Number of days to show in picker             | 7       |
