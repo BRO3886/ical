@@ -56,7 +56,7 @@ make build
 # Binary at ./bin/ical
 ```
 
-> **Requires macOS.** Uses cgo + EventKit. On first run, macOS will prompt for Calendar access.
+> **Requires macOS 13 or later** (prebuilt v0.14.0 binaries need macOS 26; later releases target 13). Uses cgo + EventKit. On first run, macOS will prompt for Calendar access.
 
 ## Quick Start
 

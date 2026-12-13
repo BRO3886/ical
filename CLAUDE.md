@@ -134,6 +134,10 @@ make release                     # Build arm64+amd64 tarballs for GitHub upload
 make completions                 # bash/zsh/fish
 ```
 
+- **Deployment target is macOS 13.0**: `CGO_ENV` in the Makefile sets `MACOSX_DEPLOYMENT_TARGET` and `-mmacosx-version-min` for build, install and release (both arches). Without it, clang targets the build host's macOS (v0.14.0 shipped with minos 26.0). `-Werror=unguarded-availability-new` fails the build on an unguarded call to an API newer than 13. A plain `go build` / `go install` outside make still targets the host. Check a release with `otool -l bin/ical | grep -A4 LC_BUILD_VERSION` (minos 13.0)
+- Runtime errors don't print usage: root's PersistentPreRun sets `cmd.SilenceUsage`, which runs after flag/arg validation, so those errors still show usage
+- Interactive checks (`isInteractiveFile` in `skills.go`) ask the terminal driver (`charmbracelet/x/term`), not `ModeCharDevice` — `/dev/null` is a character device. `isTerminal` in `root.go` deliberately still uses `ModeCharDevice` for notices (output to `/dev/null` is discarded anyway)
+
 ### Release Process (manual, no CI)
 1. `git push` — push all commits to main **before** tagging. Never tag unpushed commits.
 2. `git tag vX.Y.Z` — tag after push so the tag points to a commit already on remote main
