@@ -66,12 +66,7 @@ var importCmd = &cobra.Command{
 		if importDryRun {
 			fmt.Printf("Dry run: would create %d events\n", len(inputs))
 			for _, input := range inputs {
-				fmt.Printf("  - %s (%s - %s) [%s]\n",
-					input.Title,
-					input.StartDate.Format("Jan 02 15:04"),
-					input.EndDate.Format("Jan 02 15:04"),
-					input.Calendar,
-				)
+				fmt.Println(dryRunLine(input))
 			}
 			return nil
 		}
@@ -123,4 +118,15 @@ func init() {
 	importCmd.Flags().BoolVar(&importNoAlert, "no-alert", false, "Suppress all alerts, including calendar defaults and imported alarms")
 
 	rootCmd.AddCommand(importCmd)
+}
+
+// dryRunLine shows times in the local zone, matching how events are listed;
+// parsed ICS times are often UTC.
+func dryRunLine(input calendar.CreateEventInput) string {
+	return fmt.Sprintf("  - %s (%s - %s) [%s]",
+		input.Title,
+		input.StartDate.Local().Format("Jan 02 15:04"),
+		input.EndDate.Local().Format("Jan 02 15:04"),
+		input.Calendar,
+	)
 }

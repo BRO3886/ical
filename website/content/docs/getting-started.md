@@ -7,7 +7,7 @@ weight: 1
 
 ## Requirements
 
-- **macOS** (any recent version)
+- **macOS 13 (Ventura) or later**. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
 - **Go 1.24.5+** (for `go install`)
 - Calendar access permission (macOS will prompt on first run)
 
