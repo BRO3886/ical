@@ -25,6 +25,11 @@ var rootCmd = &cobra.Command{
 	Short: "A fast, native macOS Calendar CLI",
 	Long:  "ical — a fast, native macOS Calendar CLI built on EventKit.\nProvides full CRUD for calendar events, natural language dates,\nrecurrence support, import/export, and multiple output formats.",
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		// Flag and argument errors happen before this hook, so they still print
+		// usage; errors from RunE are runtime failures where usage only buries
+		// the message.
+		cmd.SilenceUsage = true
+
 		if noColor || os.Getenv("NO_COLOR") != "" {
 			color.NoColor = true
 		}

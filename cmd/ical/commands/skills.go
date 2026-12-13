@@ -10,6 +10,7 @@ import (
 	ical "github.com/BRO3886/ical"
 	"github.com/BRO3886/ical/internal/skills"
 	"github.com/charmbracelet/huh"
+	"github.com/charmbracelet/x/term"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 )
@@ -401,9 +402,12 @@ func runAgentPicker(allTargets []skills.AgentTarget, homeDir, action string) ([]
 
 // isInteractive returns true if stdin is a terminal.
 func isInteractive() bool {
-	fi, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return fi.Mode()&os.ModeCharDevice != 0
+	return isInteractiveFile(os.Stdin)
+}
+
+// isInteractiveFile asks the terminal driver rather than checking for a
+// character device: /dev/null is a character device, so "ical skills install
+// </dev/null" used to prompt and read EOF as "no".
+func isInteractiveFile(f *os.File) bool {
+	return term.IsTerminal(f.Fd())
 }
