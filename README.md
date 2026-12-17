@@ -266,6 +266,13 @@ ical update 3 -s "tomorrow 2pm" -e "tomorrow 3pm"
 # Update future occurrences of recurring event
 ical update 1 --span future --title "New Series Name"
 
+# Update a specific recurring occurrence by exact ID
+ical update --id "<event-id>" --occurrence 2026-06-15 --title "Moved 1:1"
+
+# Output the created/updated event as JSON (for scripts)
+ical add "Sync" -s "tomorrow 10am" -o json
+ical update 2 --title "New Title" -o json
+
 # Add guests to an existing event
 ical update 2 --invite "Eva <eva@example.com>" --invite bob@example.com
 ```
@@ -392,8 +399,8 @@ ical update 2 -i
 ical delete 1
 ```
 
-- **Event IDs:** Create and update summaries print the full ID. Use `--id "<full ID>"` for exact lookup in scripts. Positional prefixes must match only one event. Stale cached row numbers return an error.
-- **JSON output** (`-o json`): List and show output include the full event ID for scripting
+- **Event IDs:** Create and update summaries print the full ID (and `-o json` prints the full event JSON). Use `--id "<full ID>"` for exact lookup in scripts, plus `--occurrence <date>` on `show`/`update`/`delete` when targeting a specific occurrence of a recurring series. Positional prefixes must match only one event. Stale cached row numbers return an error.
+- **JSON output** (`-o json`): List, show, add, and update outputs include the full event ID for scripting
 
 ## Interactive Mode
 

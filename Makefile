@@ -13,7 +13,7 @@ CGO_ENV=MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) \
 	CGO_CFLAGS="-O2 -g -mmacosx-version-min=$(MACOS_MIN) -Werror=unguarded-availability-new" \
 	CGO_LDFLAGS="-mmacosx-version-min=$(MACOS_MIN)"
 
-.PHONY: all build install test clean completions release indexnow help
+.PHONY: all build install test clean completions release indexnow setup-hooks help
 
 all: build
 
@@ -43,6 +43,10 @@ clean: ## Remove built binaries
 
 indexnow: ## Submit live sitemap URLs to IndexNow (run after a deploy with content changes)
 	sh scripts/indexnow.sh
+
+setup-hooks: ## Configure git to use tracked hooks in .githooks/
+	@git config core.hooksPath .githooks
+	@echo "Configured git hooks path to .githooks"
 
 completions: build ## Generate shell completion scripts
 	mkdir -p completions

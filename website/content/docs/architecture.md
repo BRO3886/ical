@@ -32,23 +32,31 @@ ical/
 │   ├── main.go                  # Entry point (macOS check, version injection)
 │   └── commands/                # One file per Cobra command
 │       ├── root.go              # Root command + global flags (--output, --no-color)
-│       ├── calendars.go         # List calendars
+│       ├── calendars.go         # Calendar CRUD (list/create/update/delete)
 │       ├── list.go              # List events (date range, filters)
 │       ├── show.go              # Show single event detail
 │       ├── add.go               # Create event (flags + interactive -i)
 │       ├── update.go            # Update event (flags + interactive -i)
 │       ├── delete.go            # Delete event + pickEvent() helper
 │       ├── helpers.go           # Shared helpers
+│       ├── availability.go      # Free/busy availability parsing
+│       ├── eventflags.go        # Shared all-day end/duration flag helpers
+│       ├── occurrence.go        # Recurring occurrence resolution & writes
 │       ├── today.go             # Shortcut: today's events
 │       ├── upcoming.go          # Next N days
 │       ├── search.go            # Search events
+│       ├── join.go              # Open conference link of current/next event
+│       ├── rsvp.go              # Respond to event invitations
+│       ├── free.go              # Free/busy availability lookup
+│       ├── inbox.go             # List pending event invitations
 │       ├── export.go            # Export events (JSON/CSV/ICS)
 │       ├── import.go            # Import events (JSON/CSV/ICS)
 │       └── skills.go            # AI agent skill management
 ├── internal/
 │   ├── ui/                      # Output formatting (table/json/plain)
 │   │   ├── output.go
-│   │   └── notices.go
+│   │   ├── notices.go
+│   │   └── rowcache.go          # Per-session row number cache
 │   ├── export/                  # Import/export logic
 │   │   ├── json.go
 │   │   ├── csv.go
@@ -89,7 +97,7 @@ Instead, ical uses sequential row numbers (`#1`, `#2`, ...) displayed in table o
 2. **Row number** — Numeric argument maps to cached row from last listing
 3. **Event ID** — `--id` requires an exact full identifier. Positional prefixes must match one event within the one-year-before/after search window.
 
-Create/update summaries print full IDs. Cached rows and picker selections use checked exact lookup; a stale cached row returns an error without selecting another event. go-eventkit v0.16.0 also requires exact IDs for lookup and mutation.
+Create/update summaries print full IDs. Cached rows and picker selections use checked exact lookup; a stale cached row returns an error without selecting another event. go-eventkit v0.16.0+ also requires exact IDs for lookup and mutation.
 
 ### End-of-Day Bumping
 

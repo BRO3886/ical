@@ -2,6 +2,7 @@
 
 ## Non-Negotiables
 - **Conventional Commits**: ALL commits MUST follow [Conventional Commits](https://www.conventionalcommits.org/). Format: `type(scope): description`. Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`. No exceptions.
+- **Docs Stay in Sync**: Any non-test code change must update the relevant docs in the same PR (see `.claude/rules/docs-sync.md`). Enforced by `scripts/check-docs.sh` via `.githooks/pre-push` (`make setup-hooks`), `.github/workflows/docs-check.yml`, and `.claude/settings.json`. For strictly internal changes that need no doc update, include `[skip-docs]` in the commit message or PR body (or apply the `skip-docs-check` label).
 
 ## What is this?
 Go CLI wrapping macOS Calendar via `go-eventkit`. Native EventKit bindings for 3000x faster reads than AppleScript. Single binary. Provides CRUD for events/calendars, natural language dates, recurrence rules, import/export, and multiple output formats.
@@ -29,11 +30,16 @@ ical/
 │       ├── free.go              # Free/busy availability lookup
 │       ├── inbox.go             # List pending invitations
 │       ├── export.go            # Export events (JSON/CSV/ICS)
-│       ├── import.go            # Import events (JSON/CSV)
+│       ├── import.go            # Import events (JSON/CSV/ICS)
+│       ├── availability.go      # Free/busy availability parsing
+│       ├── eventflags.go        # Shared all-day end/duration flag helpers
+│       ├── occurrence.go        # Recurring occurrence resolution & writes
 │       └── skills.go            # AI agent skill management (install/uninstall/status)
 ├── internal/
 │   ├── ui/                      # Output formatting (table/json/plain)
-│   │   └── output.go
+│   │   ├── output.go
+│   │   ├── notices.go
+│   │   └── rowcache.go          # Per-session row number cache
 │   ├── export/                  # JSON/CSV/ICS import/export
 │   │   ├── json.go
 │   │   ├── csv.go
@@ -68,7 +74,7 @@ ical/
 - **macOS only** — exit gracefully with error on other platforms
 - Events require date ranges for queries — no unbounded fetches
 - `eventIdentifier` is the stable ID (not `calendarItemIdentifier`)
-- Attendees/organizer are read-only (Apple limitation)
+- Attendees can be invited via `add --invite` / `update --invite` (no attendee removal); organizer is read-only
 - Subscribed/birthday calendars are read-only
 - `--output json|table|plain` on all list/show commands
 - `NO_COLOR` env var respected
@@ -118,7 +124,7 @@ ical/
 - **MD support**: Pages accessible as raw markdown at `/docs/page/index.md`
 - **Content**: `website/content/docs/` — getting-started, commands, date-parsing, architecture
 - **Copy buttons**: Auto-injected on code blocks in docs pages + manual on install section
-- **Install section**: Tabbed UI (Script/Go Install/Download) with copy buttons
+- **Install section**: Tabbed UI (Homebrew/Script/Go Install/Download) with copy buttons
 - **Hugo config**: `website/config.yaml` with markdown output format enabled
 
 ## IndexNow
