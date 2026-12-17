@@ -35,11 +35,12 @@ go test ./...
 
 All tests must pass. Do not proceed if any test fails.
 
-## Step 3: Tag and Push
+## Step 3: Push Main, Tag and Push
 
-**Tag BEFORE building** — `make release` uses `git describe --tags` to embed the version in the binary. If you build before tagging, the binary will report the wrong version (e.g. `v0.5.0-1-gabcdef` instead of `v0.5.1`).
+**Push `main` before tagging, and tag BEFORE building** — tagging an unpushed commit leaves remote `main` behind, and `make release` uses `git describe --tags` to embed the version in the binary. If you build before tagging, the binary will report the wrong version (e.g. `v0.5.0-1-gabcdef` instead of `v0.5.1`).
 
 ```bash
+git push origin main
 git tag v<VERSION>
 git push origin v<VERSION>
 ```

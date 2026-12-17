@@ -28,7 +28,7 @@ ical provides commands for managing macOS Calendar events and calendars. Every c
 | `ical free [email...]`           | Free/busy availability lookup (Exchange/Workspace only) |
 | `ical inbox`                      | List pending event invitations                    |
 | `ical export`                     | Export events (JSON/CSV/ICS)                      |
-| `ical import [file]`             | Import events (JSON/CSV)                          |
+| `ical import [file]`             | Import events (JSON/CSV/ICS)                      |
 | `ical skills install`             | Install AI agent skill (Claude Code / Codex / OpenClaw / others) |
 | `ical skills uninstall`           | Remove AI agent skill                             |
 | `ical skills status`              | Show skill installation status                    |
@@ -169,7 +169,7 @@ ical list -f today -t "in 7 days" -c Work
 | `--attendee`          | `-a`  | Filter by attendee or organizer name/email     |
 | `--no-recurring`      |       | Hide recurring events                          |
 | `--limit`             | `-n`  | Maximum number of results                      |
-| `--sort`              |       | Sort by: `title`, `time`, `calendar`           |
+| `--sort`              |       | Sort by: `start`, `end`, `title`, `calendar`   |
 
 Events are displayed with row numbers (`#1`, `#2`, ...) that can be used with `show`, `update`, and `delete`. The row mapping is cached per terminal session (see [Architecture](../architecture/)) so subsequent commands in the same session can reference events by number. When events span multiple years, the date column includes the year for disambiguation.
 
@@ -225,7 +225,7 @@ ical upcoming -d 14 -c Work --exclude-calendar Birthdays
 | `--attendee`          | `-a`  |         | Filter by attendee or organizer name/email     |
 | `--no-recurring`      |       |         | Hide recurring events                          |
 | `--limit`             | `-n`  |         | Maximum number of results                      |
-| `--sort`              |       |         | Sort by: `title`, `time`, `calendar`           |
+| `--sort`              |       |         | Sort by: `start`, `end`, `title`, `calendar`   |
 
 ---
 
@@ -249,12 +249,13 @@ ical show --id "577B8983-DF44-4665-B0F9-ABCD1234:abc"
 
 ### Flags
 
-| Flag     | Short | Description                                   |
-|----------|-------|-----------------------------------------------|
-| `--id`   |       | Full event ID — exact match, no prefix search |
-| `--from` | `-f`  | Start date for event picker                   |
-| `--to`   | `-t`  | End date for event picker                     |
-| `--days` | `-d`  | Days to show in picker (default: 7)           |
+| Flag           | Short | Description                                                                                 |
+|----------------|-------|---------------------------------------------------------------------------------------------|
+| `--id`         |       | Full event ID — exact match, no prefix search                                               |
+| `--occurrence` |       | With `--id`: pick a recurring occurrence by original date (add time if a day has several)   |
+| `--from`       | `-f`  | Start date for event picker                                                                 |
+| `--to`         | `-t`  | End date for event picker                                                                   |
+| `--days`       | `-d`  | Days to show in picker (default: 7)                                                         |
 
 ### Event Selection
 
@@ -285,23 +286,28 @@ ical add -i
 
 ### Flags
 
-| Flag              | Short | Description                                |
-|-------------------|-------|--------------------------------------------|
-| `--start`         | `-s`  | Start time (natural language)              |
-| `--end`           | `-e`  | End time (natural language). With `--all-day`, the last day (inclusive) |
-| `--calendar`      | `-c`  | Calendar to add to                         |
-| `--location`      | `-l`  | Event location                             |
-| `--all-day`       |       | Create an all-day event                    |
-| `--alert`         |       | Add alert before event (repeatable)        |
-| `--no-alert`      |       | Create with zero alerts (overrides calendar default alerts) |
-| `--timezone`      |       | Timezone (e.g., `America/New_York`)        |
-| `--invite`        |       | Invite an attendee (`email` or `"Name <email>"`) — repeatable; sends an invitation |
-| `--travel`        |       | Travel time before the event (e.g., `30m`, `1h`, `1h10m`) |
-| `--availability`  |       | Show as: `busy`, `free`, `tentative`, `unavailable` (the calendar must support it; iCloud supports busy/free) |
-| `--repeat`        |       | Recurrence: `daily`, `weekly`, `monthly`, `yearly` |
-| `--repeat-days`   |       | Days for weekly recurrence (repeatable)    |
-| `--repeat-until`  |       | Recurrence end date (a bare date includes the whole day) |
-| `--interactive`   | `-i`  | Use guided interactive form                |
+| Flag                | Short | Description                                |
+|---------------------|-------|--------------------------------------------|
+| `--title`           | `-T`  | Event title (alternative to positional arg) |
+| `--start`           | `-s`  | Start time (natural language)              |
+| `--end`             | `-e`  | End time (natural language). With `--all-day`, the last day (inclusive) |
+| `--calendar`        | `-c`  | Calendar to add to                         |
+| `--location`        | `-l`  | Event location                             |
+| `--notes`           | `-n`  | Notes/description                          |
+| `--url`             | `-u`  | URL to attach                              |
+| `--all-day`         | `-a`  | Create an all-day event                    |
+| `--alert`           |       | Add alert before event (repeatable)        |
+| `--no-alert`        |       | Create with zero alerts (overrides calendar default alerts) |
+| `--timezone`        |       | Timezone (e.g., `America/New_York`)        |
+| `--invite`          |       | Invite an attendee (`email` or `"Name <email>"`) — repeatable; sends an invitation |
+| `--travel`          |       | Travel time before the event (e.g., `30m`, `1h`, `1h10m`) |
+| `--availability`    |       | Show as: `busy`, `free`, `tentative`, `unavailable` (the calendar must support it; iCloud supports busy/free) |
+| `--repeat`          | `-r`  | Recurrence: `daily`, `weekly`, `monthly`, `yearly` |
+| `--repeat-interval` |       | Recurrence interval (default: 1)           |
+| `--repeat-days`     |       | Days for weekly recurrence (e.g., `mon,wed,fri`) |
+| `--repeat-until`    |       | Recurrence end date (a bare date includes the whole day) |
+| `--repeat-count`    |       | Number of occurrences                      |
+| `--interactive`     | `-i`  | Use guided interactive form                |
 
 `--invite`, `--travel` and `--availability` are not available in interactive (`-i`) mode. Inviting an attendee makes the calendar account send a real invitation email on save, and the organizer (you) is added automatically.
 
@@ -373,26 +379,30 @@ ical update --id "577B8983-DF44:abc" --title "New Title"
 
 ### Flags
 
-| Flag              | Short | Description                                |
-|-------------------|-------|--------------------------------------------|
-| `--invite` | | Add an attendee; repeatable; sends an invitation |
-| `--id`            |       | Full event ID — exact match, no prefix search |
-| `--title`         |       | New title                                  |
-| `--start`         | `-s`  | New start time (natural language)          |
-| `--end`           | `-e`  | New end time (natural language). On an all-day event, the last day (inclusive) |
-| `--calendar`      | `-c`  | Move to different calendar                 |
-| `--location`      | `-l`  | New location                               |
-| `--all-day`       |       | Toggle all-day status                      |
-| `--alert`         |       | Replace alerts (repeatable)                |
-| `--timezone`      |       | New timezone                               |
-| `--travel`        |       | Travel time (e.g., `30m`, `1h10m`; `none` to clear) |
-| `--availability`  |       | Show as: `busy`, `free`, `tentative`, `unavailable` |
-| `--repeat`        |       | New recurrence pattern                     |
-| `--repeat-days`   |       | New recurrence days                        |
-| `--repeat-until`  |       | New recurrence end date                    |
-| `--span`          |       | Apply to: `this`, `future`, or `all` occurrences |
-| `--occurrence`    |       | With `--id`: the occurrence to change, by original date (add a time if a day has several) |
-| `--interactive`   | `-i`  | Use guided interactive form                |
+| Flag                | Short | Description                                |
+|---------------------|-------|--------------------------------------------|
+| `--invite`          |       | Add an attendee; repeatable; sends an invitation |
+| `--id`              |       | Full event ID — exact match, no prefix search |
+| `--title`           | `-T`  | New title                                  |
+| `--start`           | `-s`  | New start time (natural language)          |
+| `--end`             | `-e`  | New end time (natural language). On an all-day event, the last day (inclusive) |
+| `--calendar`        | `-c`  | Move to different calendar                 |
+| `--location`        | `-l`  | New location (empty string to clear)       |
+| `--notes`           | `-n`  | New notes (empty string to clear)          |
+| `--url`             | `-u`  | New URL (empty string to clear)            |
+| `--all-day`         | `-a`  | Set all-day status (`true` or `false`)     |
+| `--alert`           |       | Replace alerts (repeatable; `none` to clear) |
+| `--timezone`        |       | New timezone                               |
+| `--travel`          |       | Travel time (e.g., `30m`, `1h10m`; `none` to clear) |
+| `--availability`    |       | Show as: `busy`, `free`, `tentative`, `unavailable` |
+| `--repeat`          | `-r`  | New recurrence pattern (`none` to remove)  |
+| `--repeat-interval` |       | New recurrence interval                    |
+| `--repeat-days`     |       | New recurrence days                        |
+| `--repeat-until`    |       | New recurrence end date                    |
+| `--repeat-count`    |       | New recurrence occurrence count            |
+| `--span`            |       | Apply to: `this`, `future`, or `all` occurrences |
+| `--occurrence`      |       | With `--id`: the occurrence to change, by original date (add a time if a day has several) |
+| `--interactive`     | `-i`  | Use guided interactive form                |
 
 > `update` applies changes immediately — there is no confirmation prompt and no `--force` flag.
 > `--id` and a positional argument are mutually exclusive.

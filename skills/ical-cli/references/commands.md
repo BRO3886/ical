@@ -168,12 +168,13 @@ ical show ABC12345 -o json                       # Full or partial event ID
 ical show --id "577B8983-DF44:ABC123" -o json   # Exact event ID (agents: use this)
 ```
 
-| Flag     | Short | Description                                  | Default |
-| -------- | ----- | -------------------------------------------- | ------- |
-| `--id`   | —     | Full event ID (exact match, no prefix search) | —       |
-| `--from` | `-f`  | Start date for event picker                  | Today   |
-| `--to`   | `-t`  | End date for event picker                    | —       |
-| `--days` | `-d`  | Number of days to show in picker             | 7       |
+| Flag           | Short | Description                                                            | Default          |
+| -------------- | ----- | ---------------------------------------------------------------------- | ---------------- |
+| `--id`         | —     | Full event ID (exact match, no prefix search)                          | —                |
+| `--occurrence` | —     | With `--id`: pick a recurring occurrence by original date (add time if a day has several) | first occurrence |
+| `--from`       | `-f`  | Start date for event picker                                            | Today            |
+| `--to`         | `-t`  | End date for event picker                                              | —                |
+| `--days`       | `-d`  | Number of days to show in picker                                       | 7                |
 
 Event selection methods:
 
@@ -503,9 +504,9 @@ ical skills uninstall
 ical skills uninstall --agent claude
 ```
 
-| Flag      | Short | Description                          | Default     |
-| --------- | ----- | ------------------------------------ | ----------- |
-| `--agent` | —     | Target agent: claude, codex, or all  | Interactive |
+| Flag      | Short | Description                                             | Default     |
+| --------- | ----- | ------------------------------------------------------- | ----------- |
+| `--agent` | —     | Target agent: claude, codex, openclaw, others, or all   | Interactive |
 
 ### ical skills status
 

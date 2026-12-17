@@ -174,9 +174,10 @@ ical skills install
 You can also target specific agents directly:
 
 ```bash
-ical skills install --agent claude    # Claude Code, Copilot, Cursor, OpenCode, Augment
-ical skills install --agent codex     # Codex CLI, Copilot, Windsurf, OpenCode, Augment
-ical skills install --agent openclaw  # OpenClaw
+ical skills install --agent claude    # Claude Code, Copilot, Cursor, OpenCode, Augment (~/.claude/skills/ical-cli/)
+ical skills install --agent codex     # Codex CLI (~/.codex/skills/ical-cli/)
+ical skills install --agent openclaw  # OpenClaw (~/.openclaw/skills/ical-cli/)
+ical skills install --agent others    # Copilot, Windsurf, OpenCode, Augment (~/.agents/skills/ical-cli/)
 ical skills install --agent all       # All agents
 ```
 
