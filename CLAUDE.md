@@ -2,6 +2,7 @@
 
 ## Non-Negotiables
 - **Conventional Commits**: ALL commits MUST follow [Conventional Commits](https://www.conventionalcommits.org/). Format: `type(scope): description`. Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `build`, `ci`, `perf`. No exceptions.
+- **Docs Stay in Sync**: Any non-test code change must update the relevant docs in the same PR (see `.claude/rules/docs-sync.md`). Enforced by `scripts/check-docs.sh` via `.githooks/pre-push` (`make setup-hooks`), `.github/workflows/docs-check.yml`, and `.claude/settings.json`. For strictly internal changes that need no doc update, include `[skip-docs]` in the commit message or PR body (or apply the `skip-docs-check` label).
 
 ## What is this?
 Go CLI wrapping macOS Calendar via `go-eventkit`. Native EventKit bindings for 3000x faster reads than AppleScript. Single binary. Provides CRUD for events/calendars, natural language dates, recurrence rules, import/export, and multiple output formats.
@@ -29,11 +30,16 @@ ical/
 │       ├── free.go              # Free/busy availability lookup
 │       ├── inbox.go             # List pending invitations
 │       ├── export.go            # Export events (JSON/CSV/ICS)
-│       ├── import.go            # Import events (JSON/CSV)
+│       ├── import.go            # Import events (JSON/CSV/ICS)
+│       ├── availability.go      # Free/busy availability parsing
+│       ├── eventflags.go        # Shared all-day end/duration flag helpers
+│       ├── occurrence.go        # Recurring occurrence resolution & writes
 │       └── skills.go            # AI agent skill management (install/uninstall/status)
 ├── internal/
 │   ├── ui/                      # Output formatting (table/json/plain)
-│   │   └── output.go
+│   │   ├── output.go
+│   │   ├── notices.go
+│   │   └── rowcache.go          # Per-session row number cache
 │   ├── export/                  # JSON/CSV/ICS import/export
 │   │   ├── json.go
 │   │   ├── csv.go
@@ -68,7 +74,7 @@ ical/
 - **macOS only** — exit gracefully with error on other platforms
 - Events require date ranges for queries — no unbounded fetches
 - `eventIdentifier` is the stable ID (not `calendarItemIdentifier`)
-- Attendees/organizer are read-only (Apple limitation)
+- Attendees can be invited via `add --invite` / `update --invite` (no attendee removal); organizer is read-only
 - Subscribed/birthday calendars are read-only
 - `--output json|table|plain` on all list/show commands
 - `NO_COLOR` env var respected
@@ -81,14 +87,18 @@ ical/
 - `charmbracelet/huh` — interactive forms and select menus (ThemeCatppuccin)
 
 ## Conventions
-- Row numbers (`#1`, `#2`...) in event tables; cached to `~/.ical-last-list` for `show 2`/`update 3`/`delete 1`
+- Row numbers (`#1`, `#2`...) in event tables; cached per session (`internal/ui/rowcache.go`, keyed by `ICAL_SESSION`/`CLAUDE_CODE_SESSION_ID`/`TMUX_PANE`/terminal session vars, falling back to `~/.ical-last-list`) for `show 2`/`update 3`/`delete 1`. The cache is replaced atomically; if a write fails the session's old cache is removed and a warning goes to stderr, so a row number never resolves against an older listing
 - Event tables show a leading `Date` column with vertical merge — the date prints only on day transitions. Label built from already-localized time so grouping follows the viewer's local day
 - List-command filters live as pure helpers in `cmd/ical/commands/list.go` (`filterExcludedCalendars`, `filterRecurring`, `attendeeMatches`, `normalizeCalendarName`). Add new filters there and unit-test them in `list_test.go` — keep them slice-in / slice-out so they compose
 - `ical add --alert X` implicitly sets `CreateEventInput.SuppressDefaultAlarms` so the saved event has exactly the user's alerts, not the calendar's default merged in. `--no-alert` alone forces zero alerts. Applies in both CLI and interactive (`-i`) paths
 - Event IDs: entire UUID prefix before `:` is shared per calendar — short IDs don't disambiguate. Use row numbers or interactive picker instead
 - show/update/delete accept 0 args (interactive huh picker), row number, or full/partial event ID
+- **Recurring writes must target the occurrence** (`cmd/ical/commands/occurrence.go`): every occurrence shares the series ID (detached ones append `/RID=…`; `seriesID()` strips it), and an ID lookup always yields the first occurrence. Rows cache `ID<TAB>occurrenceDate`; update/delete go through `updateEvent`/`deleteEvent`, which call go-eventkit's `UpdateEventOccurrence`/`DeleteEventOccurrence` unless `--span all`. `--occurrence <date>` picks one with `--id`
+- All-day `--end` is inclusive on `add`, `add -i`, `update` and `update -i` (`allDayEnd`/`normalizeUpdateEnd` in `eventflags.go` store 23:59:59 of the named day). This changed `add`, which used to be exclusive
 - `--to` dates: `endOfDayIfMidnight()` bumps midnight to 23:59:59 (in list, search, export, pickEvent)
-- All list/show commands support `-o json|table|plain`
+- All list/show commands support `-o json|table|plain`. `add`/`update` (and their `-i` forms) honour `-o json` via `ui.printWrittenEvent` (same `toEventJSON` shape as `show`); the invitation notice moves to stderr
+- `--availability busy|free|tentative|unavailable` on `add`/`update` sets "Show As" through go-eventkit v0.18.0 `Availability` inputs. The calendar must support the value (iCloud: busy/free only) or the write fails; not available with `-i`
+- `calendars update`/`delete` resolve targets through `resolveCalendar` (`calendars.go`): `--id` is exact; a name must match exactly one calendar case-insensitively, otherwise `errAmbiguousCalendar` lists each candidate's source and ID. Read-only targets fail with `ErrImmutable` before any write, and `checkCalendarID` verifies the updated calendar's ID. Only the no-argument picker is interactive (#71)
 - Date display: human-readable by default, ISO 8601 in JSON
 - Confirmation prompt for delete, `--force` to skip; batch delete with multiple args
 - Recurrence rules validated via `RecurrenceRule.Validate()` before EventKit call
@@ -98,7 +108,7 @@ ical/
 - Interactive mode (`-i`): add and update support guided huh forms
 - `ical skills install` writes embedded skill files to `~/.claude/skills/ical-cli/`, `~/.codex/skills/ical-cli/`, `~/.openclaw/skills/ical-cli/`, or `~/.agents/skills/ical-cli/`
 - **SKILL.md examples must be permission-allowlist compatible** (#43): Claude Code matches each `;`/`&&`-separated segment against `allowed-tools`, but `{ }` brace groups and `$(...)` substitutions are opaque and always prompt. Chain with plain `;`; every binary used in an example must be pre-approved in frontmatter (`Bash(ical *) Bash(echo *) Bash(jq *) Bash(xargs ical *)`). Bulk recipes pass all IDs to one `ical delete` (xargs without `-I`), never one process per event
-- **Scheduling commands rely on private EventKit bridges in go-eventkit (v0.15.0+)**: `join` (conference URL), `rsvp`/`add --invite` (attendee writes + RSVP), `free` (availability), `inbox` (invitations). All gate on `client.<Feature>Supported()` and surface `ErrUnsupportedFeature` if the private selectors are gone. Free/busy needs an Exchange/Google Workspace account — **iCloud sources don't support availability** (`constraintSupportsAvailabilityRequests == NO`), so test `free` against a Workspace address, not the Work (iCloud) calendar. `add --invite` auto-adds the organizer and **sends real invitation email on save** — only smoke-test with own/consented addresses
+- **Scheduling commands rely on private EventKit bridges in go-eventkit (v0.15.0+)**: `join` (conference URL), `rsvp`/`add --invite`/`update --invite` (attendee writes + RSVP), `free` (availability), `inbox` (invitations). All gate on `client.<Feature>Supported()` and surface `ErrUnsupportedFeature` if the private selectors are gone. Free/busy needs an Exchange/Google Workspace account — **iCloud sources don't support availability** (`constraintSupportsAvailabilityRequests == NO`), so test `free` against a Workspace address, not the Work (iCloud) calendar. `add --invite` auto-adds the organizer and **sends real invitation email on save** — only smoke-test with own/consented addresses
 - **`show -o json` and `list -o json` both route through `internal/ui.eventJSON`** (snake_case keys, formatted durations). When adding an `Event` field, add it to `eventJSON` + `toEventJSON` or it silently vanishes from `show -o json` (regression caught in #48: `isDetached`/`occurrenceDate` were dropped)
 - Background update check: goroutine in PersistentPreRun, 2s timeout, 24h cache at `~/.cache/ical/update-check`
 - **One predicate gates both post-run notices** (update availability + skills staleness): `shouldShowNotices(currentNoticeConditions(cmd))` in `root.go`, called from PersistentPreRun (to start the check) and PersistentPostRun (to print). Never add a second gate — the original bug in #50 was `printSkillsStalenessNotice` printing with no gate at all while the update check was already gated
@@ -114,7 +124,7 @@ ical/
 - **MD support**: Pages accessible as raw markdown at `/docs/page/index.md`
 - **Content**: `website/content/docs/` — getting-started, commands, date-parsing, architecture
 - **Copy buttons**: Auto-injected on code blocks in docs pages + manual on install section
-- **Install section**: Tabbed UI (Script/Go Install/Download) with copy buttons
+- **Install section**: Tabbed UI (Homebrew/Script/Go Install/Download) with copy buttons
 - **Hugo config**: `website/config.yaml` with markdown output format enabled
 
 ## IndexNow
@@ -130,6 +140,10 @@ make release                     # Build arm64+amd64 tarballs for GitHub upload
 make completions                 # bash/zsh/fish
 ```
 
+- **Deployment target is macOS 13.0**: `CGO_ENV` in the Makefile sets `MACOSX_DEPLOYMENT_TARGET` and `-mmacosx-version-min` for build, install and release (both arches). Without it, clang targets the build host's macOS (v0.14.0 shipped with minos 26.0). `-Werror=unguarded-availability-new` fails the build on an unguarded call to an API newer than 13. A plain `go build` / `go install` outside make still targets the host. Check a release with `otool -l bin/ical | grep -A4 LC_BUILD_VERSION` (minos 13.0)
+- Runtime errors don't print usage: root's PersistentPreRun sets `cmd.SilenceUsage`, which runs after flag/arg validation, so those errors still show usage
+- Interactive checks (`isInteractiveFile` in `skills.go`) ask the terminal driver (`charmbracelet/x/term`), not `ModeCharDevice` — `/dev/null` is a character device. `isTerminal` in `root.go` deliberately still uses `ModeCharDevice` for notices (output to `/dev/null` is discarded anyway)
+
 ### Release Process (manual, no CI)
 1. `git push` — push all commits to main **before** tagging. Never tag unpushed commits.
 2. `git tag vX.Y.Z` — tag after push so the tag points to a commit already on remote main
@@ -143,6 +157,13 @@ make completions                 # bash/zsh/fish
 - `scripts/install.sh` — curl-pipe-bash installer
 - `website/static/install` — served at `ical.sidv.dev/install`
 - Usage: `curl -fsSL https://ical.sidv.dev/install | bash`
+
+## Import, Selection, and Notice Contracts
+
+- Import supports JSON, CSV, and ICS. ICS uses system TZID rules; floating times use the local zone; `DATE` values are local civil days. Custom VTIMEZONE definitions are ignored; unknown zones fail before writes. `import --no-alert` clears imported alarms and suppresses calendar defaults.
+- ICS export: all-day dates come from the local day (EventKit ends all-day events at 23:59:59, so `DTEND` is the next day). `export.ResolveSeriesMasters` swaps each series' first listed occurrence for `client.Event(id)` (the real series start) before `export.ICS` writes one master per series; detached occurrences (reported with `Recurring=false`, `IsDetached=true`, `/RID=` IDs) become `RECURRENCE-ID` VEVENTs. Import does not apply `RECURRENCE-ID`.
+- Exact lookup checks the returned full ID for explicit `--id`, cached rows, and picker selections. Stale cached rows fail without fallback. Create/update summaries print full IDs. Positional prefixes must resolve uniquely in the one-year-before/after search window.
+- The command layer collects `ui.Notices` and detects Homebrew from the symlink-resolved executable (`Cellar/ical/<version>/bin/ical`). `ui.PrintNotices` renders them. Homebrew installs get `brew upgrade ical`; other paths retain the curl instruction.
 
 ## Journal
 Engineering journals live in `journals/` dir. See `.claude/commands/journal.md` for the journaling command.

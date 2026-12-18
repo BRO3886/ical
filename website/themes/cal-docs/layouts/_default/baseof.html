@@ -6,7 +6,9 @@
   <title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} — {{ .Site.Title }}{{ end }}</title>
   <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
   <meta name="author" content="{{ .Site.Params.author }}">
-  <meta name="keywords" content="{{ with .Params.keywords }}{{ delimit . ", " }}{{ else }}{{ delimit .Site.Params.keywords ", " }}{{ end }}">
+  {{- $kw := .Params.keywords | default .Site.Params.keywords }}
+  <meta name="keywords" content="{{ delimit $kw ", " }}">
+  {{ if eq .Kind "404" }}<meta name="robots" content="noindex">{{ end }}
 
   <!-- Open Graph -->
   <meta property="og:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }}{{ end }}">
@@ -14,44 +16,73 @@
   <meta property="og:type" content="{{ if .IsHome }}website{{ else }}article{{ end }}">
   <meta property="og:url" content="{{ .Permalink }}">
   <meta property="og:site_name" content="{{ .Site.Title }}">
-  {{ with .Site.Params.ogImage }}<meta property="og:image" content="{{ . | absURL }}">{{ end }}
+  {{ with .Site.Params.ogImage }}<meta property="og:image" content="{{ . | absURL }}">
+  <meta property="og:image:width" content="3600">
+  <meta property="og:image:height" content="1881">
+  <meta property="og:image:alt" content="ical — CLI for Apple Calendar">{{ end }}
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }}{{ end }}">
   <meta name="twitter:description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
-  {{ with .Site.Params.ogImage }}<meta name="twitter:image" content="{{ . | absURL }}">{{ end }}
-  {{ with .Site.Params.twitterHandle }}<meta name="twitter:site" content="{{ . }}">{{ end }}
+  {{ with .Site.Params.ogImage }}<meta name="twitter:image" content="{{ . | absURL }}">
+  <meta name="twitter:image:alt" content="ical — CLI for Apple Calendar">{{ end }}
+  {{ with .Site.Params.twitterHandle }}<meta name="twitter:site" content="{{ . }}">
+  <meta name="twitter:creator" content="{{ . }}">{{ end }}
 
   <!-- Canonical -->
-  <link rel="canonical" href="{{ .Permalink }}">
+  {{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
 
   <!-- Structured Data -->
   {{ if .IsHome }}
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "ical",
-    "url": "{{ .Site.BaseURL }}",
-    "description": "{{ .Site.Params.description }}",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "macOS",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "author": {
-      "@type": "Person",
-      "name": "{{ .Site.Params.author }}",
-      "url": "{{ .Site.Params.github }}"
-    },
-    "codeRepository": "{{ .Site.Params.github }}",
-    "license": "https://opensource.org/licenses/MIT",
-    "image": "{{ .Site.Params.ogImage | absURL }}"
-  }
-  </script>
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "ical",
+      "alternateName": "ical CLI",
+      "url": "{{ .Site.BaseURL }}",
+      "description": "{{ .Site.Params.description }}",
+      "applicationCategory": "DeveloperApplication",
+      "applicationSubCategory": "Command Line Tool",
+      "operatingSystem": "macOS 13+",
+      "programmingLanguage": "Go",
+      "softwareVersion": "{{ .Site.Params.version }}",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "{{ .Site.Params.author }}",
+        "url": "{{ .Site.Params.authorUrl }}"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "ical",
+        "url": "{{ .Site.BaseURL }}"
+      },
+      "codeRepository": "{{ .Site.Params.github }}",
+      "downloadUrl": "{{ .Site.Params.github }}/releases/latest",
+      "sameAs": [
+        "{{ .Site.Params.github }}"
+      ],
+      "license": "https://opensource.org/licenses/MIT",
+      "image": "{{ .Site.Params.ogImage | absURL }}",
+      "isAccessibleForFree": true,
+      "keywords": {{ $kw | jsonify }},
+      "featureList": [
+        "Native macOS Calendar access through EventKit via cgo",
+        "Roughly 3000x faster than AppleScript for large calendars",
+        "Full CRUD for events and calendars",
+        "Natural language date parsing",
+        "Recurrence rules and per-occurrence edits",
+        "JSON, CSV, and ICS import/export",
+        "Invitations, RSVP, and free/busy lookup",
+        "AI agent skills for Claude Code, Codex, and OpenClaw"
+      ]
+    }
   </script>
   <script type="application/ld+json">
   {
@@ -59,7 +90,13 @@
     "@type": "WebSite",
     "name": "{{ .Site.Title }}",
     "url": "{{ .Site.BaseURL }}",
-    "description": "{{ .Site.Params.description }}"
+    "description": "{{ .Site.Params.description }}",
+    "inLanguage": "en-US",
+    "publisher": {
+      "@type": "Organization",
+      "name": "ical",
+      "url": "{{ .Site.BaseURL }}"
+    }
   }
   </script>
   <script type="application/ld+json">
@@ -104,7 +141,7 @@
         "name": "What macOS versions are supported?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "ical requires macOS 10.12 (Sierra) or later. On first run, macOS will prompt you to grant Calendar access in System Settings → Privacy & Security → Calendars. It does not work on Linux or Windows."
+          "text": "ical requires macOS 13 (Ventura) or later. On first run, macOS will prompt you to grant Calendar access in System Settings → Privacy & Security → Calendars. It does not work on Linux or Windows."
         }
       },
       {
@@ -126,35 +163,72 @@
     ]
   }
   </script>
-  {{ else }}
+  {{ else if .IsPage }}
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "TechArticle",
-    "headline": "{{ .Title }}",
-    "description": "{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}",
-    "url": "{{ .Permalink }}",
-    "image": "{{ .Site.Params.ogImage | absURL }}",
-    {{ if not .Date.IsZero }}"datePublished": "{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}",{{ end }}
-    {{ if not .Lastmod.IsZero }}"dateModified": "{{ .Lastmod.Format "2006-01-02T15:04:05Z07:00" }}",{{ end }}
-    "author": {
-      "@type": "Person",
-      "name": "{{ .Site.Params.author }}",
-      "url": "{{ .Site.Params.github }}"
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "TechArticle",
+      "headline": "{{ .Title }}",
+      "description": "{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}",
+      "url": "{{ .Permalink }}",
+      "image": "{{ .Site.Params.ogImage | absURL }}",
+      "inLanguage": "en-US",
+      {{ if not .Date.IsZero }}"datePublished": "{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}",{{ end }}
+      {{ if not .Lastmod.IsZero }}"dateModified": "{{ .Lastmod.Format "2006-01-02T15:04:05Z07:00" }}",{{ end }}
+      {{ with .Params.keywords }}"keywords": {{ . | jsonify }},{{ end }}
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "{{ .Permalink }}"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "{{ .Site.Params.author }}",
+        "url": "{{ .Site.Params.authorUrl }}"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "ical",
+        "url": "{{ .Site.BaseURL }}"
+      },
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "{{ .Site.Title }}",
+        "url": "{{ .Site.BaseURL }}"
+      }
     },
-    "publisher": {
-      "@type": "Organization",
-      "name": "ical",
-      "url": "{{ .Site.BaseURL }}"
-    },
-    "isPartOf": {
-      "@type": "WebSite",
-      "name": "{{ .Site.Title }}",
-      "url": "{{ .Site.BaseURL }}"
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ical",
+          "item": "{{ .Site.BaseURL }}"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Docs",
+          "item": "{{ .Site.BaseURL }}docs/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "{{ .Title }}",
+          "item": "{{ .Permalink }}"
+        }
+      ]
     }
-  }
+  ]
   </script>
   {{ end }}
+
+  <!-- LLM crawler discovery -->
+  <link rel="alternate" type="text/plain" href="{{ "llms.txt" | absURL }}" title="LLM-friendly documentation index">
+  <link rel="alternate" type="text/plain" href="{{ "llms-full.txt" | absURL }}" title="Full LLM-friendly documentation">
+  {{ with .OutputFormats.Get "MD" }}<link rel="alternate" type="text/markdown" href="{{ .Permalink }}" title="Markdown version">{{ end }}
 
   <!-- Favicon -->
   <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">

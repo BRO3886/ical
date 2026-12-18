@@ -5,9 +5,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/BRO3886/ical/internal/export"
-	"github.com/BRO3886/go-eventkit/dateparser"
 	"github.com/BRO3886/go-eventkit/calendar"
+	"github.com/BRO3886/go-eventkit/dateparser"
+	"github.com/BRO3886/ical/internal/export"
 	"github.com/spf13/cobra"
 )
 
@@ -75,7 +75,11 @@ var exportCmd = &cobra.Command{
 		case "csv":
 			return export.CSV(events, w)
 		case "ics":
-			return export.ICS(events, w)
+			series, err := export.ResolveSeriesMasters(events, client.Event)
+			if err != nil {
+				return fmt.Errorf("failed to resolve recurring series: %w", err)
+			}
+			return export.ICS(series, w)
 		default:
 			return export.JSON(events, w)
 		}

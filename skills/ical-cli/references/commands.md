@@ -38,10 +38,14 @@ Update an existing calendar (rename, recolor). With no arguments, shows an inter
 ical calendars update "Projects" --title "Archived" --color "#8295AF"
 ical calendars update "Projects" -i
 ical calendars update -i
+ical calendars update --id "<calendar-id>" --title "Archived"
 ```
+
+A calendar name must match exactly one calendar (case-insensitive). Titles can repeat across accounts, so when a name matches several calendars, `update` and `delete` refuse and list each match with its source and ID. Pass `--id <calendar-id>` (from `ical calendars -o json`) to choose one. Read-only calendars are refused before any change.
 
 | Flag              | Short | Description                              | Default |
 | ----------------- | ----- | ---------------------------------------- | ------- |
+| `--id`            | —     | Exact calendar ID (no name matching)     | —       |
 | `--title`         | `-T`  | New calendar title                       | —       |
 | `--color`         | —     | New calendar color (hex)                 | —       |
 | `--interactive`   | `-i`  | Interactive mode with guided prompts     | false   |
@@ -56,10 +60,14 @@ Permanently delete a calendar and all its events. With no arguments, shows an in
 ical calendars delete "Projects"
 ical calendars delete "Projects" --force
 ical calendars delete
+ical calendars delete --id "<calendar-id>" --force
 ```
+
+The same name rules as `update` apply: an ambiguous name is refused, and `--id` picks one calendar exactly.
 
 | Flag      | Short | Description              | Default |
 | --------- | ----- | ------------------------ | ------- |
+| `--id`    | —     | Exact calendar ID (no name matching) | — |
 | `--force` | `-f`  | Skip confirmation prompt | false   |
 
 Aliases: `rm`, `remove`
@@ -160,12 +168,13 @@ ical show ABC12345 -o json                       # Full or partial event ID
 ical show --id "577B8983-DF44:ABC123" -o json   # Exact event ID (agents: use this)
 ```
 
-| Flag     | Short | Description                                  | Default |
-| -------- | ----- | -------------------------------------------- | ------- |
-| `--id`   | —     | Full event ID (exact match, no prefix search) | —       |
-| `--from` | `-f`  | Start date for event picker                  | Today   |
-| `--to`   | `-t`  | End date for event picker                    | —       |
-| `--days` | `-d`  | Number of days to show in picker             | 7       |
+| Flag           | Short | Description                                                            | Default          |
+| -------------- | ----- | ---------------------------------------------------------------------- | ---------------- |
+| `--id`         | —     | Full event ID (exact match, no prefix search)                          | —                |
+| `--occurrence` | —     | With `--id`: pick a recurring occurrence by original date (add time if a day has several) | first occurrence |
+| `--from`       | `-f`  | Start date for event picker                                            | Today            |
+| `--to`         | `-t`  | End date for event picker                                              | —                |
+| `--days`       | `-d`  | Number of days to show in picker                                       | 7                |
 
 Event selection methods:
 
@@ -196,7 +205,7 @@ ical add -i   # Interactive mode
 | ------------------- | ----- | --------------------------------------------------- | -------------- |
 | `--title`           | `-T`  | Event title                                         | —              |
 | `--start`           | `-s`  | Start date/time (required)                          | —              |
-| `--end`             | `-e`  | End date/time                                       | Start + 1 hour |
+| `--end`             | `-e`  | End date/time. With `--all-day`, the last day (inclusive) | Start + 1 hour (all-day: start day) |
 | `--all-day`         | `-a`  | Create as all-day event                             | false          |
 | `--calendar`        | `-c`  | Calendar name                                       | System default |
 | `--location`        | `-l`  | Location string                                     | —              |
@@ -211,12 +220,16 @@ ical add -i   # Interactive mode
 | `--repeat-days`     | —     | Days for weekly recurrence (e.g., mon,wed,fri)      | —              |
 | `--timezone`        | —     | IANA timezone (e.g., America/New_York)              | —              |
 | `--invite`          | —     | Invite an attendee (`email` or `"Name <email>"`) — repeatable; sends an invitation | — |
-| `--travel`          | —     | Travel time before the event (e.g., 30m, 1h)        | —              |
+| `--travel`          | —     | Travel time before the event (e.g., 30m, 1h, 1h10m) | —              |
+| `--availability`    | —     | Show as: busy, free, tentative, unavailable (calendar must support it; iCloud: busy/free) | — |
 | `--interactive`     | `-i`  | Interactive mode with guided prompts                | false          |
 
-`--invite` and `--travel` are not available with `-i`. Inviting an attendee makes the calendar account send a real invitation email on save, and the organizer (you) is added automatically.
+`--invite`, `--travel` and `--availability` are not available with `-i`. Inviting an attendee makes the calendar account send a real invitation email on save, and the organizer (you) is added automatically.
 
 Aliases: `create`, `new`
+
+
+With `-o json`, `add` and `update` print the written event in the same shape as `show -o json`, including the full `id`. The invitation notice goes to stderr so stdout stays valid JSON.
 
 ---
 
@@ -231,16 +244,18 @@ ical update 1 --location ""              # Clear location
 ical update 1 --alert none               # Clear alerts
 ical update 1 --repeat none              # Remove recurrence
 ical update 2 --span future --start "next monday at 9am"  # Update future occurrences
+ical update 2 --invite "Eva <eva@example.com>" --invite bob@example.com
 ical update -i                           # Interactive mode with picker
 ical update --id "577B8983-DF44:ABC123" --title "New title"  # Exact ID (agents: use this)
 ```
 
 | Flag                | Short | Description                                  | Default |
 | ------------------- | ----- | -------------------------------------------- | ------- |
+| `--invite` | — | Add an attendee; repeatable; sends an invitation | — |
 | `--id`              | —     | Full event ID (exact match, no prefix search) | —       |
 | `--title`           | `-T`  | New title                                    | —       |
 | `--start`           | `-s`  | New start date/time                          | —       |
-| `--end`             | `-e`  | New end date/time                            | —       |
+| `--end`             | `-e`  | New end date/time. On an all-day event, the last day (inclusive) | — |
 | `--all-day`         | `-a`  | Set all-day: "true" or "false"               | —       |
 | `--calendar`        | `-c`  | Move to calendar (by name)                   | —       |
 | `--location`        | `-l`  | New location (empty string to clear)         | —       |
@@ -248,7 +263,10 @@ ical update --id "577B8983-DF44:ABC123" --title "New title"  # Exact ID (agents:
 | `--url`             | `-u`  | New URL (empty string to clear)              | —       |
 | `--alert`           | —     | Replace alerts (repeatable, `none` to clear) | —       |
 | `--timezone`        | —     | New IANA timezone                            | —       |
-| `--span`            | —     | For recurring: "this" or "future"            | this    |
+| `--travel`          | —     | Travel time (e.g. 30m, 1h10m; `none` to clear) | —     |
+| `--span`            | —     | For recurring: "this", "future", or "all" (whole series) | this    |
+| `--occurrence`      | —     | With `--id`: pick an occurrence by original date (add a time if a day has several) | first occurrence |
+| `--availability`    | —     | Show as: busy, free, tentative, unavailable  | —       |
 | `--repeat`          | `-r`  | Set/change recurrence ("none" to remove)     | —       |
 | `--repeat-interval` | —     | Change recurrence interval                   | 1       |
 | `--repeat-until`    | —     | Change recurrence end date                   | —       |
@@ -262,6 +280,8 @@ Event selection: same as `show` (no args = picker, number = row, string = event 
 > `update` has **no** `--force` flag and requires no confirmation — changes apply immediately.
 
 Aliases: `edit`
+
+`--invite` adds guests and preserves existing attendees. The calendar account sends invitations on save. Unsupported macOS or calendar backends return an error. This flag cannot be combined with `-i`. Attendee removal is not supported.
 
 ---
 
@@ -284,6 +304,7 @@ ical delete --id "577B8983-DF44:ABC123" --force   # Exact event ID (agents: use 
 | `--id`    | —     | Full event ID (exact match, no prefix search) | —       |
 | `--force` | `-f`  | Skip confirmation prompt                     | false   |
 | `--span`  | —     | For recurring: "this", "future", or "all" (whole series) | this    |
+| `--occurrence` | — | With `--id`: pick an occurrence by original date (add a time if a day has several) | first occurrence |
 | `--from`  | —     | Start date for event picker                  | Today   |
 | `--to`    | —     | End date for event picker                    | —       |
 | `--days`  | `-d`  | Number of days to show in picker             | 7       |
@@ -405,14 +426,22 @@ ical export --calendar Work --from today --to "in 6 months" --format csv
 | `--format`      | —     | Format: json, csv, ics          | json          |
 | `--output-file` | —     | Write to file instead of stdout | stdout        |
 
+ICS export writes all-day events as local calendar dates with an exclusive
+`DTEND`. Each recurring series is written once, as the series master with its
+`RRULE` and its real first date, even when that date falls before `--from`.
+An occurrence edited on its own becomes a separate `VEVENT` with a
+`RECURRENCE-ID`. `ical import` does not apply `RECURRENCE-ID`, so importing
+such a file adds the edited occurrence as a standalone event beside the series.
+
 ---
 
 ## ical import
 
-Import events from a JSON or CSV file. Format is auto-detected from file extension.
+Import events from a JSON, CSV, or ICS file. Format is auto-detected from file extension.
 
 ```bash
 ical import events.json
+ical import calendar.ics --calendar Personal --no-alert
 ical import events.csv --calendar "Imported"
 ical import backup.json --dry-run
 ical import data.json --force
@@ -423,6 +452,18 @@ ical import data.json --force
 | `--calendar` | `-c`  | Override target calendar for all events | Original calendar |
 | `--dry-run`  | —     | Preview without creating events         | false             |
 | `--force`    | `-f`  | Skip confirmation prompt                | false             |
+| `--no-alert` | — | Suppress imported alarms and calendar defaults | false |
+
+ICS import resolves `TZID` values with the system time zone database. UTC values
+with a `Z` suffix remain UTC; floating date-times use the local system zone.
+All-day `DATE` values are read as local calendar days. During a daylight saving overlap, the first occurrence
+is used; during a gap, the offset before the gap is used, as RFC 5545 requires.
+Custom `VTIMEZONE` definitions are not interpreted and do not override system zones.
+Unknown zone identifiers fail parsing before any events are created.
+
+Without `--no-alert`, imported alarms and calendar defaults can apply.
+`--no-alert` removes imported alarms and suppresses calendar defaults for JSON,
+CSV, and ICS imports.
 
 ---
 
@@ -463,9 +504,9 @@ ical skills uninstall
 ical skills uninstall --agent claude
 ```
 
-| Flag      | Short | Description                          | Default     |
-| --------- | ----- | ------------------------------------ | ----------- |
-| `--agent` | —     | Target agent: claude, codex, or all  | Interactive |
+| Flag      | Short | Description                                             | Default     |
+| --------- | ----- | ------------------------------------------------------- | ----------- |
+| `--agent` | —     | Target agent: claude, codex, openclaw, others, or all   | Interactive |
 
 ### ical skills status
 

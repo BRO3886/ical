@@ -2,10 +2,16 @@ baseURL: "https://ical.sidv.dev/"
 languageCode: "en-us"
 title: "ical — CLI for Apple Calendar"
 theme: "cal-docs"
+enableGitInfo: true
+disableKinds:
+  - taxonomy
+  - term
 
 params:
-  description: "A native Apple Calendar CLI built with Go and EventKit. 3000x faster than AppleScript. Full CRUD, natural language dates, recurrence, import/export, and multiple output formats."
-  author: "Siddharth Verma"
+  description: "A native Apple Calendar CLI built with Go and EventKit. 3000x faster than AppleScript. Full CRUD, natural language dates, recurrence, import/export, and multiple output formats. 3.3k+ downloads."
+  author: "Siddhartha Varma"
+  authorUrl: "https://sidv.dev"
+  version: "0.14.1"
   github: "https://github.com/BRO3886/ical"
   ogImage: "/images/og-image.png"
   twitterHandle: "@bro3886"
@@ -73,5 +79,12 @@ outputs:
 sitemap:
   changefreq: weekly
   priority: 0.5
+
+frontmatter:
+  lastmod:
+    - lastmod
+    - :git
+    - date
+    - publishDate
 
 enableRobotsTXT: true

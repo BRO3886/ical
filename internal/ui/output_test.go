@@ -1,6 +1,11 @@
 package ui
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -8,25 +13,57 @@ import (
 	"github.com/BRO3886/go-eventkit/calendar"
 )
 
-func TestShortID(t *testing.T) {
-	tests := []struct {
-		input string
-		want  string
-	}{
-		{"abcdefgh-1234-5678", "abcdefgh-1234"},
-		{"short", "short"},
-		{"1234567890123", "1234567890123"},
-		{"", ""},
-		{"1234567", "1234567"},
-		{"12345678901234", "1234567890123"},
-		{"577B8983-DF44-4665-966E-58129A363B3A:20250212", "577B8983-DF44"},
+// With -o json, add/update emit the written event in the same shape as
+// `show -o json`, so scripts can capture the full ID without parsing text.
+func TestPrintWrittenEventJSON(t *testing.T) {
+	const id = "448B255C-4738-4E0B-9A11-5C1E7E0F2B6D:8F1D2C3B-AAAA-BBBB-CCCC-DDDDEEEEFFFF"
+	e := &calendar.Event{
+		ID:        id,
+		Title:     "Dentist",
+		Calendar:  "Family",
+		StartDate: time.Date(2026, 10, 1, 13, 0, 0, 0, time.UTC),
+		EndDate:   time.Date(2026, 10, 1, 14, 0, 0, 0, time.UTC),
 	}
 
+	for _, verb := range []string{"Created", "Updated"} {
+		t.Run(verb, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := printWrittenEvent(&buf, verb, e, "json"); err != nil {
+				t.Fatalf("printWrittenEvent: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+				t.Fatalf("not JSON: %v\n%s", err, buf.String())
+			}
+			if got["id"] != id {
+				t.Errorf("id = %v, want %s", got["id"], id)
+			}
+		})
+	}
+}
+
+// The invitation notice must not corrupt JSON on stdout.
+func TestPrintInvitationSummaryStream(t *testing.T) {
+	tests := []struct {
+		name       string
+		count      int
+		format     string
+		wantStdout bool
+		wantStderr bool
+	}{
+		{"table to stdout", 2, "table", true, false},
+		{"json to stderr", 2, "json", false, true},
+		{"no attendees", 0, "table", false, false},
+	}
 	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got := ShortID(tt.input)
-			if got != tt.want {
-				t.Errorf("got %q, want %q", got, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			printInvitationSummary(&out, &errOut, tt.count, tt.format)
+			if (out.Len() > 0) != tt.wantStdout {
+				t.Errorf("stdout = %q", out.String())
+			}
+			if (errOut.Len() > 0) != tt.wantStderr {
+				t.Errorf("stderr = %q", errOut.String())
 			}
 		})
 	}
@@ -139,10 +176,10 @@ func TestLocalizeTimeInZone(t *testing.T) {
 	// UTC 18:00 on 2026-02-11 (chosen so wall-clock math is clean across all zones).
 	utcTime := time.Date(2026, 2, 11, 18, 0, 0, 0, time.UTC)
 
-	ist := mustLoadLocation("Asia/Kolkata")   // UTC+5:30
+	ist := mustLoadLocation("Asia/Kolkata")     // UTC+5:30
 	est := mustLoadLocation("America/New_York") // UTC-5 in February
 	cst := mustLoadLocation("America/Chicago")  // UTC-6 in February
-	gmt := mustLoadLocation("GMT")             // UTC+0
+	gmt := mustLoadLocation("GMT")              // UTC+0
 
 	t.Run("returns nil for empty tz", func(t *testing.T) {
 		// Reference location doesn't matter when tz is empty.
@@ -247,9 +284,9 @@ func TestEventDateLabel(t *testing.T) {
 	// whatever location the input carries — the caller localizes upstream.
 	utcTime := time.Date(2026, 4, 19, 15, 0, 0, 0, time.UTC)
 
-	bst := mustLoadLocation("Europe/London") // BST in April = UTC+1
+	bst := mustLoadLocation("Europe/London")    // BST in April = UTC+1
 	est := mustLoadLocation("America/New_York") // EDT in April = UTC-4
-	ist := mustLoadLocation("Asia/Kolkata")   // IST = UTC+5:30
+	ist := mustLoadLocation("Asia/Kolkata")     // IST = UTC+5:30
 
 	tests := []struct {
 		name string
@@ -341,6 +378,43 @@ func TestTruncate(t *testing.T) {
 			got := truncate(tt.input, tt.max)
 			if got != tt.want {
 				t.Errorf("truncate(%q, %d) = %q, want %q", tt.input, tt.max, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMutationOutputFullID(t *testing.T) {
+	const id = "00000000-1111-2222-3333-444444444444:AAAAAAAA-0000-0000-0000-00000000000A"
+	event := calendar.Event{ID: id, Title: "Fixture", Calendar: "Test"}
+	for _, tt := range []struct {
+		name  string
+		print func(*calendar.Event, string) error
+	}{
+		{"created", PrintCreatedEvent},
+		{"updated", PrintUpdatedEvent},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatalf("opening output pipe: %v", err)
+			}
+			t.Cleanup(func() { r.Close(); w.Close() })
+			stdout := os.Stdout
+			t.Cleanup(func() { os.Stdout = stdout })
+			os.Stdout = w
+			if err := tt.print(&event, "table"); err != nil {
+				t.Fatalf("print: %v", err)
+			}
+			os.Stdout = stdout
+			if err := w.Close(); err != nil {
+				t.Fatalf("closing output pipe: %v", err)
+			}
+			data, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatalf("reading output: %v", err)
+			}
+			if !strings.Contains(string(data), "  ID:       "+id+"\n") {
+				t.Errorf("output omitted full ID: %q", data)
 			}
 		})
 	}

@@ -1,8 +1,10 @@
-# ical
+# ical — CLI for Apple Calendar
 
-A fast, native macOS Calendar CLI built on [go-eventkit](https://github.com/BRO3886/go-eventkit).
+`ical` is a fast, native macOS Calendar CLI built on [go-eventkit](https://github.com/BRO3886/go-eventkit).
 
-Full CRUD for calendar events, natural language dates, recurrence support, import/export, and multiple output formats — all via EventKit (3000x faster than AppleScript).
+Full CRUD for calendar events, natural language dates, recurrence support, invitations and free/busy, JSON/CSV/ICS import/export, and AI agent skills — all via EventKit (3000x faster than AppleScript).
+
+**Docs:** [ical.sidv.dev](https://ical.sidv.dev) | **LLM docs:** [ical.sidv.dev/llms.txt](https://ical.sidv.dev/llms.txt)
 
 ## Install
 
@@ -21,13 +23,17 @@ Update later with `brew upgrade ical`.
 curl -fsSL https://ical.sidv.dev/install | bash
 ```
 
+Update Homebrew installations with `brew upgrade ical`. The update notice detects
+the running binary through its resolved Cellar path. Other installations receive
+the curl installer instruction.
+
 **Via Go:**
 
 ```bash
 go install github.com/BRO3886/ical/cmd/ical@latest
 ```
 
-> Requires Go 1.21+ and Xcode Command Line Tools (`xcode-select --install`).
+> Requires Go 1.24.5+ and Xcode Command Line Tools (`xcode-select --install`).
 
 **Manual download:**
 
@@ -52,7 +58,7 @@ make build
 # Binary at ./bin/ical
 ```
 
-> **Requires macOS.** Uses cgo + EventKit. On first run, macOS will prompt for Calendar access.
+> **Requires macOS 13 or later** (prebuilt v0.14.0 binaries need macOS 26; later releases target 13). Uses cgo + EventKit. On first run, macOS will prompt for Calendar access.
 
 ## Quick Start
 
@@ -109,7 +115,7 @@ ical delete
 | `ical free [email...]`           | Free/busy availability lookup (Exchange/Workspace only) |
 | `ical inbox`                      | List pending event invitations                    |
 | `ical export`                     | Export events (JSON/CSV/ICS)                      |
-| `ical import [file]`             | Import events (JSON/CSV)                          |
+| `ical import [file]`             | Import events (JSON/CSV/ICS)                      |
 | `ical skills install`             | Install AI agent skill (Claude Code / Codex / OpenClaw) |
 | `ical skills uninstall`           | Remove AI agent skill                             |
 | `ical skills status`              | Show skill installation status                    |
@@ -169,7 +175,12 @@ ical calendars delete "Projects"
 
 # Delete without confirmation
 ical calendars delete "Projects" -f
+
+# Target an exact calendar when several share a name
+ical calendars delete --id "<calendar-id>" -f
 ```
+
+A calendar name must match exactly one calendar. When several calendars share the name (for example, in different accounts), `update` and `delete` refuse, list each match with its source and ID, and ask for `--id`.
 
 ## Event Listing
 
@@ -214,6 +225,9 @@ ical add "Team Standup" -s "tomorrow 9am" -e "tomorrow 9:30am" -c Work
 # All-day event
 ical add "Company Holiday" -s 2026-03-15 --all-day -c Work
 
+# Multi-day all-day event: --end is the last day (Fri–Sun)
+ical add "Show Weekend" -s 2026-12-11 -e 2026-12-13 --all-day
+
 # With location and alerts
 # Passing any --alert gives the event exactly those alerts — the calendar's
 # default alerts are not merged in. Omit --alert to inherit the default,
@@ -237,6 +251,8 @@ ical add "NYC Meeting" -s "tomorrow 2pm" -e "tomorrow 3pm" \
   --timezone "America/New_York" -c Work
 ```
 
+> **Behavior change:** `ical add --all-day --end` is now the **last day** of the event, inclusive, the same as `ical update --end` and `list --to`. `--start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Before, `add` treated `--end` as exclusive, so scripts that passed the day after the last day now get one extra day. Without `--end`, an all-day event covers its start day.
+
 ## Updating Events
 
 ```bash
@@ -251,7 +267,19 @@ ical update 3 -s "tomorrow 2pm" -e "tomorrow 3pm"
 
 # Update future occurrences of recurring event
 ical update 1 --span future --title "New Series Name"
+
+# Update a specific recurring occurrence by exact ID
+ical update --id "<event-id>" --occurrence 2026-06-15 --title "Moved 1:1"
+
+# Output the created/updated event as JSON (for scripts)
+ical add "Sync" -s "tomorrow 10am" -o json
+ical update 2 --title "New Title" -o json
+
+# Add guests to an existing event
+ical update 2 --invite "Eva <eva@example.com>" --invite bob@example.com
 ```
+
+`update --invite` adds guests without replacing existing attendees. The calendar account sends invitations on save. It uses the same macOS support check as `add --invite` and cannot be combined with `-i`. Attendee removal is not supported.
 
 ## Deleting Events
 
@@ -286,6 +314,10 @@ ical add "Design review" --start "tomorrow 3pm" --calendar Work \
 
 # Add travel time before an event
 ical add "Client visit" --start "friday 2pm" --travel 45m
+
+# Set how an event shows on free/busy ("Show As")
+ical add "Anniversary" --start "oct 15" --all-day --availability free
+ical update 2 --availability busy
 
 # Respond to an invitation
 ical rsvp accepted 3          # accept the event at row 3
@@ -323,9 +355,30 @@ ical import events.json
 # Import to specific calendar
 ical import events.csv -c Personal
 
+# Import ICS without alerts or calendar default alarms
+ical import calendar.ics -c Personal --no-alert
+
 # Dry run (preview without creating)
 ical import events.json --dry-run
 ```
+
+ICS export writes all-day events as local calendar dates with an exclusive
+`DTEND`. Each recurring series is written once, as the series master with its
+`RRULE` and its real first date, even when that date falls before `--from`.
+An occurrence edited on its own becomes a separate `VEVENT` with a
+`RECURRENCE-ID`. `ical import` does not apply `RECURRENCE-ID`, so importing
+such a file adds the edited occurrence as a standalone event beside the series.
+
+ICS import resolves `TZID` values such as `America/New_York` with the system
+time zone database. It preserves the event time zone and applies daylight saving
+time for the event date. Times with a `Z` suffix remain UTC. Times without a
+`TZID` or `Z` suffix use the local system time zone. All-day `DATE` values are read as local calendar days.
+Custom `VTIMEZONE` definitions are not interpreted; unknown zone identifiers
+return an error before any events are created. An embedded definition does not
+override the system rules for a known identifier.
+
+By default, import retains file alarms and permits calendar default alarms.
+`--no-alert` suppresses both types of alarm for JSON, CSV, and ICS imports.
 
 ## Event Selection
 
@@ -348,7 +401,8 @@ ical update 2 -i
 ical delete 1
 ```
 
-- **JSON output** (`-o json`): Always includes the full event ID for scripting
+- **Event IDs:** Create and update summaries print the full ID (and `-o json` prints the full event JSON). Use `--id "<full ID>"` for exact lookup in scripts, plus `--occurrence <date>` on `show`/`update`/`delete` when targeting a specific occurrence of a recurring series. Positional prefixes must match only one event. Stale cached row numbers return an error.
+- **JSON output** (`-o json`): List, show, add, and update outputs include the full event ID for scripting
 
 ## Interactive Mode
 
@@ -427,9 +481,23 @@ ical/
 └── go.mod
 ```
 
+## FAQ
+
+**What is ical?** ical is an open-source command-line interface for macOS Calendar, written in Go. It creates, lists, updates, deletes, searches, and exports events directly from the terminal through Apple's EventKit framework.
+
+**How do I install ical?** Run `brew tap BRO3886/tap && brew install ical`, or `curl -fsSL https://ical.sidv.dev/install | bash`, or `go install github.com/BRO3886/ical/cmd/ical@latest`.
+
+**Does ical work with iCloud calendars?** Yes. ical accesses everything synced to your local macOS Calendar store, including iCloud, local, Exchange, and Google accounts configured in Calendar.app.
+
+**Why is ical faster than AppleScript?** ical calls EventKit in process through go-eventkit, avoiding Apple Event IPC. That makes reads and writes roughly 3000x faster than AppleScript for large calendars.
+
+**Can I use ical in scripts and with AI agents?** Yes. Every command supports `-o json` and `-o plain`, export supports JSON, CSV, and ICS, and `ical skills install` adds the embedded skill for Claude Code, Codex CLI, and OpenClaw.
+
+**What macOS versions are supported?** macOS 13 or later. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
+
 ## Documentation
 
-Full documentation is available at [ical.sidv.dev](https://ical.sidv.dev).
+Full documentation is available at [ical.sidv.dev](https://ical.sidv.dev). For machine-readable docs, see [llms.txt](https://ical.sidv.dev/llms.txt) and [llms-full.txt](https://ical.sidv.dev/llms-full.txt).
 
 ## License
 

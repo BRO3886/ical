@@ -8,7 +8,6 @@ import (
 	"github.com/BRO3886/go-eventkit"
 	"github.com/BRO3886/go-eventkit/calendar"
 	"github.com/BRO3886/go-eventkit/dateparser"
-	"github.com/BRO3886/go-eventkit/userargs"
 	"github.com/BRO3886/ical/internal/ui"
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
@@ -34,6 +33,7 @@ var (
 	addInteractive    bool
 	addInvite         []string
 	addTravel         string
+	addAvailability   string
 )
 
 var addCmd = &cobra.Command{
@@ -43,8 +43,8 @@ var addCmd = &cobra.Command{
 	Long:    "Creates a new calendar event. Title can be passed as argument or via --title flag.\nUse -i for interactive mode with guided prompts.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if addInteractive {
-			if len(addInvite) > 0 || addTravel != "" {
-				return fmt.Errorf("--invite and --travel are not supported in interactive mode (-i); pass them on the non-interactive command line")
+			if len(addInvite) > 0 || addTravel != "" || addAvailability != "" {
+				return fmt.Errorf("--invite, --travel and --availability are not supported in interactive mode (-i); pass them on the non-interactive command line")
 			}
 			return runAddInteractive()
 		}
@@ -73,6 +73,14 @@ var addCmd = &cobra.Command{
 				return fmt.Errorf("invalid --end date: %w", err)
 			}
 		}
+		if addAllDay {
+			if addEnd == "" {
+				endTime = startTime
+			}
+			if endTime, err = allDayEnd(startTime, endTime); err != nil {
+				return err
+			}
+		}
 
 		if addTimezone != "" {
 			loc, err := time.LoadLocation(addTimezone)
@@ -98,11 +106,11 @@ var addCmd = &cobra.Command{
 		}
 
 		// Parse alerts
-		offsets, err := userargs.ParseAlertOffsets(addAlerts)
-		if err != nil {
-			return err
-		}
-		for _, d := range offsets {
+		for _, a := range addAlerts {
+			d, err := parseDuration(a)
+			if err != nil {
+				return err
+			}
 			input.Alerts = append(input.Alerts, calendar.Alert{RelativeOffset: -d})
 		}
 
@@ -129,11 +137,18 @@ var addCmd = &cobra.Command{
 		}
 		input.Attendees = attendees
 		if addTravel != "" {
-			d, err := dateparser.ParseAlertDuration(addTravel)
+			d, err := parseDuration(addTravel)
 			if err != nil {
 				return fmt.Errorf("invalid --travel duration: %w", err)
 			}
 			input.TravelTime = d
+		}
+		if addAvailability != "" {
+			a, err := parseAvailability(addAvailability)
+			if err != nil {
+				return err
+			}
+			input.Availability = &a
 		}
 
 		client, err := calendar.New()
@@ -150,10 +165,10 @@ var addCmd = &cobra.Command{
 			return fmt.Errorf("failed to create event: %w", err)
 		}
 
-		ui.PrintCreatedEvent(event)
-		if len(input.Attendees) > 0 {
-			fmt.Printf("Invited %d attendee(s); invitations are sent by the calendar account.\n", len(input.Attendees))
+		if err := ui.PrintCreatedEvent(event, outputFormat); err != nil {
+			return err
 		}
+		ui.PrintInvitationSummary(len(input.Attendees), outputFormat)
 		return nil
 	},
 }
@@ -226,7 +241,8 @@ func init() {
 	addCmd.Flags().StringVar(&addRepeatDays, "repeat-days", "", "Days for weekly recurrence (e.g., mon,wed,fri)")
 	addCmd.Flags().StringVar(&addTimezone, "timezone", "", "IANA timezone (e.g., America/New_York)")
 	addCmd.Flags().StringArrayVar(&addInvite, "invite", nil, "Invite an attendee by email or \"Name <email>\" — repeatable (sends an invitation)")
-	addCmd.Flags().StringVar(&addTravel, "travel", "", "Travel time before the event (e.g., 30m, 1h)")
+	addCmd.Flags().StringVar(&addTravel, "travel", "", "Travel time before the event (e.g., 30m, 1h, 1h10m)")
+	addCmd.Flags().StringVar(&addAvailability, "availability", "", "Show as: busy, free, tentative, unavailable (calendar must support it)")
 	addCmd.Flags().BoolVarP(&addInteractive, "interactive", "i", false, "Interactive mode with guided prompts")
 
 	rootCmd.AddCommand(addCmd)
@@ -396,11 +412,17 @@ func runAddInteractive() error {
 	startTime, _ := dateparser.ParseDate(startStr) // validated above
 
 	endTime := startTime.Add(time.Hour)
-	if allDay {
-		endTime = time.Date(startTime.Year(), startTime.Month(), startTime.Day()+1,
-			0, 0, 0, 0, startTime.Location())
-	} else if strings.TrimSpace(endStr) != "" {
+	if strings.TrimSpace(endStr) != "" {
 		endTime, _ = dateparser.ParseDate(endStr) // validated above
+	}
+	if allDay {
+		if strings.TrimSpace(endStr) == "" {
+			endTime = startTime
+		}
+		var err error
+		if endTime, err = allDayEnd(startTime, endTime); err != nil {
+			return err
+		}
 	}
 
 	if tz != "" {
@@ -425,17 +447,15 @@ func runAddInteractive() error {
 
 	// Parse alerts
 	if strings.TrimSpace(alertStr) != "" {
-		var fields []string
 		for _, a := range strings.Split(alertStr, ",") {
-			if a = strings.TrimSpace(a); a != "" {
-				fields = append(fields, a)
+			a = strings.TrimSpace(a)
+			if a == "" {
+				continue
 			}
-		}
-		offsets, err := userargs.ParseAlertOffsets(fields)
-		if err != nil {
-			return err
-		}
-		for _, d := range offsets {
+			d, err := parseDuration(a)
+			if err != nil {
+				return err
+			}
 			input.Alerts = append(input.Alerts, calendar.Alert{RelativeOffset: -d})
 		}
 	}
@@ -467,8 +487,7 @@ func runAddInteractive() error {
 	}
 
 	fmt.Println()
-	ui.PrintCreatedEvent(event)
-	return nil
+	return ui.PrintCreatedEvent(event, outputFormat)
 }
 
 // buildRecurrenceRule builds the recurrence rule from the addRepeat* globals.
@@ -546,6 +565,16 @@ func repeatUntilBound(t time.Time, loc *time.Location) time.Time {
 	return dateparser.EndOfDayIfMidnight(t)
 }
 
+var weekdayMap = map[string]eventkit.Weekday{
+	"sun": eventkit.Sunday, "sunday": eventkit.Sunday,
+	"mon": eventkit.Monday, "monday": eventkit.Monday,
+	"tue": eventkit.Tuesday, "tuesday": eventkit.Tuesday,
+	"wed": eventkit.Wednesday, "wednesday": eventkit.Wednesday,
+	"thu": eventkit.Thursday, "thursday": eventkit.Thursday,
+	"fri": eventkit.Friday, "friday": eventkit.Friday,
+	"sat": eventkit.Saturday, "saturday": eventkit.Saturday,
+}
+
 // buildCalendarOptions builds huh.Option list from writable calendars.
 func buildCalendarOptions(calendars []calendar.Calendar, current string) []huh.Option[string] {
 	var opts []huh.Option[string]
@@ -563,19 +592,20 @@ func buildCalendarOptions(calendars []calendar.Calendar, current string) []huh.O
 	return opts
 }
 
-// parseRepeatDays splits the comma-separated --repeat-days value and defers the
-// per-token weekday lookup to userargs.ParseWeekdays, which accepts the same
-// 3-letter and full names this used to hard-code (plus 2-letter iCalendar
-// codes like "MO").
 func parseRepeatDays(s string) ([]eventkit.Weekday, error) {
 	if s == "" {
 		return nil, nil
 	}
 
 	parts := strings.Split(s, ",")
-	days, err := userargs.ParseWeekdays(parts)
-	if err != nil {
-		return nil, fmt.Errorf("%w (use mon,tue,wed,thu,fri,sat,sun)", err)
+	days := make([]eventkit.Weekday, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(strings.ToLower(p))
+		d, ok := weekdayMap[p]
+		if !ok {
+			return nil, fmt.Errorf("unknown day %q (use mon,tue,wed,thu,fri,sat,sun)", p)
+		}
+		days = append(days, d)
 	}
 	return days, nil
 }

@@ -7,8 +7,8 @@ weight: 1
 
 ## Requirements
 
-- **macOS** (any recent version)
-- **Go 1.24+** (for `go install`)
+- **macOS 13 (Ventura) or later**. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
+- **Go 1.24.5+** (for `go install`)
 - Calendar access permission (macOS will prompt on first run)
 
 ical uses cgo to compile native EventKit bindings directly into the binary. It does not work on Linux or Windows.
@@ -38,7 +38,7 @@ Downloads the latest release binary and installs to `/usr/local/bin`.
 go install github.com/BRO3886/ical/cmd/ical@latest
 ```
 
-> Requires Go 1.21+ and Xcode Command Line Tools (`xcode-select --install`).
+> Requires Go 1.24.5+ and Xcode Command Line Tools (`xcode-select --install`).
 
 ### Manual download
 
@@ -174,9 +174,10 @@ ical skills install
 You can also target specific agents directly:
 
 ```bash
-ical skills install --agent claude    # Claude Code, Copilot, Cursor, OpenCode, Augment
-ical skills install --agent codex     # Codex CLI, Copilot, Windsurf, OpenCode, Augment
-ical skills install --agent openclaw  # OpenClaw
+ical skills install --agent claude    # Claude Code, Copilot, Cursor, OpenCode, Augment (~/.claude/skills/ical-cli/)
+ical skills install --agent codex     # Codex CLI (~/.codex/skills/ical-cli/)
+ical skills install --agent openclaw  # OpenClaw (~/.openclaw/skills/ical-cli/)
+ical skills install --agent others    # Copilot, Windsurf, OpenCode, Augment (~/.agents/skills/ical-cli/)
 ical skills install --agent all       # All agents
 ```
 

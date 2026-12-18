@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/BRO3886/ical/internal/export"
 	"github.com/BRO3886/go-eventkit/calendar"
+	"github.com/BRO3886/ical/internal/export"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 )
@@ -17,6 +17,7 @@ var (
 	importCalendar string
 	importDryRun   bool
 	importForce    bool
+	importNoAlert  bool
 )
 
 var importCmd = &cobra.Command{
@@ -55,16 +56,17 @@ var importCmd = &cobra.Command{
 				inputs[i].Calendar = importCalendar
 			}
 		}
+		if importNoAlert {
+			for i := range inputs {
+				inputs[i].Alerts = nil
+				inputs[i].SuppressDefaultAlarms = true
+			}
+		}
 
 		if importDryRun {
 			fmt.Printf("Dry run: would create %d events\n", len(inputs))
 			for _, input := range inputs {
-				fmt.Printf("  - %s (%s - %s) [%s]\n",
-					input.Title,
-					input.StartDate.Format("Jan 02 15:04"),
-					input.EndDate.Format("Jan 02 15:04"),
-					input.Calendar,
-				)
+				fmt.Println(dryRunLine(input))
 			}
 			return nil
 		}
@@ -113,6 +115,18 @@ func init() {
 	importCmd.Flags().StringVarP(&importCalendar, "calendar", "c", "", "Override target calendar for all events")
 	importCmd.Flags().BoolVar(&importDryRun, "dry-run", false, "Preview without creating")
 	importCmd.Flags().BoolVarP(&importForce, "force", "f", false, "Skip confirmation prompt")
+	importCmd.Flags().BoolVar(&importNoAlert, "no-alert", false, "Suppress all alerts, including calendar defaults and imported alarms")
 
 	rootCmd.AddCommand(importCmd)
+}
+
+// dryRunLine shows times in the local zone, matching how events are listed;
+// parsed ICS times are often UTC.
+func dryRunLine(input calendar.CreateEventInput) string {
+	return fmt.Sprintf("  - %s (%s - %s) [%s]",
+		input.Title,
+		input.StartDate.Local().Format("Jan 02 15:04"),
+		input.EndDate.Local().Format("Jan 02 15:04"),
+		input.Calendar,
+	)
 }
