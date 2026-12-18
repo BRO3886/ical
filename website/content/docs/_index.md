@@ -1,6 +1,6 @@
 ---
 title: "Documentation"
-description: "Complete documentation for the cal CLI tool."
+description: "Complete documentation for ical, the CLI for Apple Calendar: installation, command reference, natural language dates, and architecture."
 ---
 
 ## Documentation
