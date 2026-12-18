@@ -1,0 +1,29 @@
+# ical — CLI for Apple Calendar
+
+> ical is an open-source macOS Calendar CLI written in Go. It uses EventKit via cgo through go-eventkit for near-native reads and writes, roughly 3000x faster than AppleScript. Single binary, no runtime dependencies.
+
+- Homepage: https://ical.sidv.dev/
+- GitHub: https://github.com/BRO3886/ical
+- Homebrew: brew tap BRO3886/tap && brew install ical
+- Install script: curl -fsSL https://ical.sidv.dev/install | bash
+- Go install: go install github.com/BRO3886/ical/cmd/ical@latest
+- License: MIT
+- Author: Siddhartha Varma (https://sidv.dev)
+
+## Documentation
+
+- [Getting Started](https://ical.sidv.dev/docs/getting-started/): Install ical, requirements, first run, and basic usage
+- [Commands](https://ical.sidv.dev/docs/commands/): Complete CLI command reference with flags and examples
+- [Date Parsing](https://ical.sidv.dev/docs/date-parsing/): Natural language date patterns and timezone handling
+- [Architecture](https://ical.sidv.dev/docs/architecture/): How ical uses go-eventkit and EventKit via cgo
+- [Full documentation dump](https://ical.sidv.dev/llms-full.txt): Complete command reference, installation, date parsing, and architecture
+
+## Common questions
+
+- What is ical? ical is a native macOS Calendar CLI built in Go with EventKit. It manages events and calendars from the terminal with full CRUD, recurrence, natural language dates, and JSON, CSV, or ICS import and export.
+- How do I install ical? Run `brew tap BRO3886/tap && brew install ical`, or `curl -fsSL https://ical.sidv.dev/install | bash`, or `go install github.com/BRO3886/ical/cmd/ical@latest`.
+- Does ical work with iCloud calendars? Yes. It accesses everything synced to the local macOS Calendar store, including iCloud, local, Exchange, and Google accounts configured in Calendar.app.
+- What macOS versions are supported? macOS 13 or later. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
+- Can ical output JSON for scripts? Yes. Every command supports `-o json`, `-o plain`, or `-o table`, and `ical export` writes JSON, CSV, or ICS.
+- How do I add ical to an AI coding agent? Run `ical skills install`. It supports Claude Code, Codex CLI, OpenClaw, and other agent skill directories.
+- Does ical send invitations? `ical add --invite` and `ical update --invite` send real invitations on save. Free/busy lookup (`ical free`) needs an Exchange or Google Workspace account.

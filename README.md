@@ -1,8 +1,10 @@
-# ical
+# ical — CLI for Apple Calendar
 
-A fast, native macOS Calendar CLI built on [go-eventkit](https://github.com/BRO3886/go-eventkit).
+`ical` is a fast, native macOS Calendar CLI built on [go-eventkit](https://github.com/BRO3886/go-eventkit).
 
-Full CRUD for calendar events, natural language dates, recurrence support, import/export, and multiple output formats — all via EventKit (3000x faster than AppleScript).
+Full CRUD for calendar events, natural language dates, recurrence support, invitations and free/busy, JSON/CSV/ICS import/export, and AI agent skills — all via EventKit (3000x faster than AppleScript).
+
+**Docs:** [ical.sidv.dev](https://ical.sidv.dev) | **LLM docs:** [ical.sidv.dev/llms.txt](https://ical.sidv.dev/llms.txt)
 
 ## Install
 
@@ -479,9 +481,23 @@ ical/
 └── go.mod
 ```
 
+## FAQ
+
+**What is ical?** ical is an open-source command-line interface for macOS Calendar, written in Go. It creates, lists, updates, deletes, searches, and exports events directly from the terminal through Apple's EventKit framework.
+
+**How do I install ical?** Run `brew tap BRO3886/tap && brew install ical`, or `curl -fsSL https://ical.sidv.dev/install | bash`, or `go install github.com/BRO3886/ical/cmd/ical@latest`.
+
+**Does ical work with iCloud calendars?** Yes. ical accesses everything synced to your local macOS Calendar store, including iCloud, local, Exchange, and Google accounts configured in Calendar.app.
+
+**Why is ical faster than AppleScript?** ical calls EventKit in process through go-eventkit, avoiding Apple Event IPC. That makes reads and writes roughly 3000x faster than AppleScript for large calendars.
+
+**Can I use ical in scripts and with AI agents?** Yes. Every command supports `-o json` and `-o plain`, export supports JSON, CSV, and ICS, and `ical skills install` adds the embedded skill for Claude Code, Codex CLI, and OpenClaw.
+
+**What macOS versions are supported?** macOS 13 or later. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
+
 ## Documentation
 
-Full documentation is available at [ical.sidv.dev](https://ical.sidv.dev).
+Full documentation is available at [ical.sidv.dev](https://ical.sidv.dev). For machine-readable docs, see [llms.txt](https://ical.sidv.dev/llms.txt) and [llms-full.txt](https://ical.sidv.dev/llms-full.txt).
 
 ## License
 

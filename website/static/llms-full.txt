@@ -1,0 +1,1215 @@
+# ical — CLI for Apple Calendar
+
+ical is an open-source macOS Calendar CLI written in Go. It uses go-eventkit (github.com/BRO3886/go-eventkit) for native EventKit access via cgo and Objective-C, avoiding AppleScript IPC. Single binary, no runtime dependencies.
+
+- GitHub: https://github.com/BRO3886/ical
+- Website: https://ical.sidv.dev/
+- Homebrew: brew tap BRO3886/tap && brew install ical
+- Install script: curl -fsSL https://ical.sidv.dev/install | bash
+- Go module: github.com/BRO3886/ical
+- License: MIT
+- Author: Siddhartha Varma (https://sidv.dev)
+- macOS only (requires macOS 13+, EventKit framework)
+
+
+
+## Requirements
+
+- **macOS 13 (Ventura) or later**. Prebuilt v0.14.0 binaries need macOS 26; later releases target macOS 13.
+- **Go 1.24.5+** (for `go install`)
+- Calendar access permission (macOS will prompt on first run)
+
+ical uses cgo to compile native EventKit bindings directly into the binary. It does not work on Linux or Windows.
+
+## Installation
+
+### Homebrew (recommended)
+
+```bash
+brew tap BRO3886/tap
+brew install ical
+```
+
+Update later with `brew upgrade ical`.
+
+### Quick install script
+
+```bash
+curl -fsSL https://ical.sidv.dev/install | bash
+```
+
+Downloads the latest release binary and installs to `/usr/local/bin`.
+
+### Via go install
+
+```bash
+go install github.com/BRO3886/ical/cmd/ical@latest
+```
+
+> Requires Go 1.24.5+ and Xcode Command Line Tools (`xcode-select --install`).
+
+### Manual download
+
+Apple Silicon:
+```bash
+curl -LO https://github.com/BRO3886/ical/releases/latest/download/ical-darwin-arm64.tar.gz
+tar xzf ical-darwin-arm64.tar.gz
+sudo mv ical /usr/local/bin/
+```
+
+Intel:
+```bash
+curl -LO https://github.com/BRO3886/ical/releases/latest/download/ical-darwin-amd64.tar.gz
+tar xzf ical-darwin-amd64.tar.gz
+sudo mv ical /usr/local/bin/
+```
+
+### From source
+
+```bash
+git clone https://github.com/BRO3886/ical.git
+cd ical
+make build
+# Binary at ./bin/ical
+```
+
+## First Run
+
+On the first invocation, macOS will display a permission dialog asking for Calendar access. Grant it — ical needs this to read and write events.
+
+```bash
+ical today
+```
+
+This shows all events for today in a table format with row numbers, times, titles, and calendar names.
+
+## Basic Usage
+
+```bash
+# Today's agenda
+ical today
+
+# Next 7 days
+ical upcoming
+
+# List events in a date range
+ical list -f "next monday" -t "next friday"
+
+# Search events by title
+ical search "standup" -c Work
+
+# Show event details (interactive picker)
+ical show
+
+# Create an event
+ical add "Team Standup" -s "tomorrow 9am" -e "tomorrow 9:30am" -c Work
+
+# Create interactively with a guided form
+ical add -i
+
+# Delete an event (interactive picker with confirmation)
+ical delete
+```
+
+## Output Formats
+
+All list and show commands support three output formats via the `--output` (or `-o`) flag:
+
+| Format  | Description                            |
+|---------|----------------------------------------|
+| `table` | Human-readable table with colors       |
+| `json`  | Structured JSON (ISO 8601 dates, full event IDs) |
+| `plain` | Simple line-based output for grepping  |
+
+```bash
+# JSON output for scripting
+ical today -o json | jq '.[].title'
+
+# Plain output for grep
+ical today -o plain | grep "standup"
+```
+
+## Interactive Mode
+
+ical supports two kinds of interactive workflows, both powered by [charmbracelet/huh](https://github.com/charmbracelet/huh) with the Catppuccin theme.
+
+### Guided Forms
+
+The `-i` flag on `add` and `update` launches a step-by-step form where you fill in each field — title, calendar, start/end time, location, alerts, and recurrence — with validation and dropdowns.
+
+```bash
+# Create an event interactively
+ical add -i
+
+# Update an event interactively (pick event, then edit fields)
+ical update -i
+```
+
+### Event Picker
+
+Running `show`, `update`, or `delete` with no argument opens a searchable picker that lists your upcoming events. Type to filter, then press Enter to select.
+
+```bash
+# Pick an event to view
+ical show
+
+# Pick an event to delete (with confirmation)
+ical delete
+
+# Pick an event to update
+ical update
+```
+
+You can also combine the picker with the guided form:
+
+```bash
+# Pick an event, then edit it in a form
+ical update -i
+```
+
+## AI Agent Skills
+
+ical includes an embedded [agent skill](https://agentskills.io) that teaches AI coding agents (Claude Code, Codex CLI, OpenClaw, GitHub Copilot, Cursor, Windsurf, Augment) how to use it. The skill files contain the same documentation published at [ical.sidv.dev/docs](https://ical.sidv.dev/docs). You can preview what would be installed before writing anything:
+
+```bash
+# Preview the files that would be written
+ical skills install --dry-run
+
+# Install (interactive picker + confirmation prompt)
+ical skills install
+```
+
+You can also target specific agents directly:
+
+```bash
+ical skills install --agent claude    # Claude Code, Copilot, Cursor, OpenCode, Augment (~/.claude/skills/ical-cli/)
+ical skills install --agent codex     # Codex CLI (~/.codex/skills/ical-cli/)
+ical skills install --agent openclaw  # OpenClaw (~/.openclaw/skills/ical-cli/)
+ical skills install --agent others    # Copilot, Windsurf, OpenCode, Augment (~/.agents/skills/ical-cli/)
+ical skills install --agent all       # All agents
+```
+
+After updating ical to a new version, run `ical skills install` again to update the skill files. ical will notify you if installed skills are outdated.
+
+## Color Support
+
+ical respects the `NO_COLOR` environment variable. You can also pass `--no-color` to disable colored output.
+
+## Shell Completions
+
+Generate completions for your shell:
+
+```bash
+# Bash
+ical completion bash > /usr/local/etc/bash_completion.d/ical
+
+# Zsh
+ical completion zsh > "${fpath[1]}/_ical"
+
+# Fish
+ical completion fish > ~/.config/fish/completions/ical.fish
+```
+
+
+## Overview
+
+ical provides commands for managing macOS Calendar events and calendars. Every command that displays data supports `--output` (`-o`) with `table`, `json`, or `plain` formats.
+
+| Command                          | Description                                       |
+|----------------------------------|---------------------------------------------------|
+| `ical calendars`                  | List all calendars                                |
+| `ical calendars create [title]`   | Create a new calendar                             |
+| `ical calendars update [name]`    | Update a calendar (rename, recolor)               |
+| `ical calendars delete [name]`    | Delete a calendar and all its events              |
+| `ical list`                       | List events in a date range                       |
+| `ical today`                      | Today's events                                    |
+| `ical upcoming`                   | Events in next N days                             |
+| `ical show [# or id]`            | Show event details                                |
+| `ical add [title]`               | Create an event                                   |
+| `ical update [# or id]`          | Update an event                                   |
+| `ical delete [# or id]`          | Delete an event                                   |
+| `ical search [query]`            | Search events                                     |
+| `ical join [# or id]`            | Open the conference link of the current/next event |
+| `ical rsvp [status] [# or id]`   | Respond to an invitation (accepted/declined/tentative) |
+| `ical free [email...]`           | Free/busy availability lookup (Exchange/Workspace only) |
+| `ical inbox`                      | List pending event invitations                    |
+| `ical export`                     | Export events (JSON/CSV/ICS)                      |
+| `ical import [file]`             | Import events (JSON/CSV/ICS)                      |
+| `ical skills install`             | Install AI agent skill (Claude Code / Codex / OpenClaw / others) |
+| `ical skills uninstall`           | Remove AI agent skill                             |
+| `ical skills status`              | Show skill installation status                    |
+| `ical version`                    | Show version info                                 |
+| `ical completion`                 | Generate shell completions                        |
+
+## Global Flags
+
+These flags are available on all commands:
+
+| Flag         | Short | Default | Description                                     |
+|--------------|-------|---------|--------------------------------------------------|
+| `--output`   | `-o`  | `table` | Output format: `table`, `json`, `plain`          |
+| `--no-color` |       | `false` | Disable color output (also respects `NO_COLOR`)  |
+
+---
+
+## ical calendars
+
+Manage calendars. Running without a subcommand lists all calendars.
+
+```bash
+ical calendars
+ical cals
+ical calendars -o json
+```
+
+Displays the calendar name, source (iCloud, Google, etc.), type, color, and read-only status. Useful for finding the exact calendar name to pass to `-c` and discovering available sources for creating new calendars.
+
+---
+
+### ical calendars create
+
+Create a new calendar. Requires `--source` to specify the account.
+
+```bash
+# Create with flags
+ical calendars create "Projects" --source iCloud --color "#FF6961"
+
+# Interactive mode
+ical calendars create -i
+```
+
+#### Flags
+
+| Flag              | Short | Description                                      |
+|-------------------|-------|--------------------------------------------------|
+| `--title`         | `-T`  | Calendar title                                   |
+| `--source`        | `-s`  | Account source — required (e.g., "iCloud")       |
+| `--color`         |       | Calendar color (hex, e.g., "#FF6961")            |
+| `--interactive`   | `-i`  | Interactive mode with guided prompts             |
+
+Run `ical calendars` to see available sources from existing calendars.
+
+---
+
+### ical calendars update
+
+Update an existing calendar (rename or recolor).
+
+```bash
+# Update by name
+ical calendars update "Projects" --title "Archived" --color "#8295AF"
+
+# Interactive mode (guided form)
+ical calendars update "Projects" -i
+
+# Interactive picker (no argument)
+ical calendars update -i
+
+# Exact calendar ID, when a name matches more than one calendar
+ical calendars update --id "<calendar-id>" --title "Archived"
+```
+
+A calendar name must match exactly one calendar (case-insensitive). Titles can repeat across accounts, so when a name matches several calendars, `update` and `delete` refuse and list each match with its source and ID. Pass `--id <calendar-id>` (from `ical calendars -o json`) to choose one. Read-only calendars are refused before any change.
+
+#### Flags
+
+| Flag              | Short | Description                                  |
+|-------------------|-------|----------------------------------------------|
+| `--id`            |       | Exact calendar ID (no name matching)         |
+| `--title`         | `-T`  | New calendar title                           |
+| `--color`         |       | New calendar color (hex, e.g., "#42D692")    |
+| `--interactive`   | `-i`  | Interactive mode with guided prompts         |
+
+Subscribed and birthday calendars cannot be updated (immutable).
+
+---
+
+### ical calendars delete
+
+Permanently delete a calendar and all its events.
+
+```bash
+# Delete by name (with confirmation)
+ical calendars delete "Projects"
+
+# Skip confirmation
+ical calendars delete "Projects" --force
+
+# Interactive picker (no argument)
+ical calendars delete
+
+# Exact calendar ID
+ical calendars delete --id "<calendar-id>" --force
+```
+
+The same name rules as `update` apply: an ambiguous name is refused, and `--id` picks one calendar exactly.
+
+#### Flags
+
+| Flag      | Short | Description                |
+|-----------|-------|----------------------------|
+| `--id`    |       | Exact calendar ID          |
+| `--force` | `-f`  | Skip confirmation prompt   |
+
+Subscribed and birthday calendars cannot be deleted (immutable).
+
+---
+
+## ical list
+
+List events within a date range.
+
+```bash
+ical list -f "next monday" -t "next friday"
+ical list -f today -t "in 7 days" -c Work
+```
+
+### Flags
+
+| Flag                  | Short | Description                                    |
+|-----------------------|-------|------------------------------------------------|
+| `--from`              | `-f`  | Start date (natural language)                  |
+| `--to`                | `-t`  | End date (natural language)                    |
+| `--calendar`          | `-c`  | Filter by calendar name (repeatable)           |
+| `--exclude-calendar`  |       | Exclude calendar (repeatable)                  |
+| `--attendee`          | `-a`  | Filter by attendee or organizer name/email     |
+| `--no-recurring`      |       | Hide recurring events                          |
+| `--limit`             | `-n`  | Maximum number of results                      |
+| `--sort`              |       | Sort by: `start`, `end`, `title`, `calendar`   |
+
+Events are displayed with row numbers (`#1`, `#2`, ...) that can be used with `show`, `update`, and `delete`. The row mapping is cached per terminal session (see [Architecture](../architecture/)) so subsequent commands in the same session can reference events by number. When events span multiple years, the date column includes the year for disambiguation.
+
+```bash
+# List, then act on event #2
+ical list -f today -t "next friday"
+ical show 2
+
+# Filter by multiple calendars
+ical list -f today -t "in 7 days" -c Work -c Personal
+```
+
+---
+
+## ical today
+
+Show today's events. A convenience shortcut for `ical list -f today -t today`.
+
+```bash
+ical today
+ical today -c Work
+ical today -o json
+```
+
+### Flags
+
+| Flag                  | Short | Description                                |
+|-----------------------|-------|--------------------------------------------|
+| `--calendar`          | `-c`  | Filter by calendar name (repeatable)       |
+| `--exclude-calendar`  |       | Exclude calendar (repeatable)              |
+| `--attendee`          | `-a`  | Filter by attendee or organizer name/email |
+| `--no-recurring`      |       | Hide recurring events                      |
+
+---
+
+## ical upcoming
+
+Show events for the next N days (default: 7).
+
+```bash
+ical upcoming
+ical upcoming -d 30
+ical upcoming -d 14 -c Work --exclude-calendar Birthdays
+```
+
+### Flags
+
+| Flag                  | Short | Default | Description                                    |
+|-----------------------|-------|---------|------------------------------------------------|
+| `--days`              | `-d`  | `7`     | Number of days to look ahead                   |
+| `--calendar`          | `-c`  |         | Filter by calendar name (repeatable)           |
+| `--exclude-calendar`  |       |         | Exclude calendar (repeatable)                  |
+| `--attendee`          | `-a`  |         | Filter by attendee or organizer name/email     |
+| `--no-recurring`      |       |         | Hide recurring events                          |
+| `--limit`             | `-n`  |         | Maximum number of results                      |
+| `--sort`              |       |         | Sort by: `start`, `end`, `title`, `calendar`   |
+
+---
+
+## ical show
+
+Display detailed information about a single event.
+
+```bash
+# Interactive picker (no argument)
+ical show
+
+# By row number from last listing
+ical show 2
+
+# By full or partial event ID
+ical show 577B8983-DF44-4665-B0F9-ABCD1234
+
+# By exact event ID (for scripts and agents)
+ical show --id "577B8983-DF44-4665-B0F9-ABCD1234:abc"
+```
+
+### Flags
+
+| Flag           | Short | Description                                                                                 |
+|----------------|-------|---------------------------------------------------------------------------------------------|
+| `--id`         |       | Full event ID — exact match, no prefix search                                               |
+| `--occurrence` |       | With `--id`: pick a recurring occurrence by original date (add time if a day has several)   |
+| `--from`       | `-f`  | Start date for event picker                                                                 |
+| `--to`         | `-t`  | End date for event picker                                                                   |
+| `--days`       | `-d`  | Days to show in picker (default: 7)                                                         |
+
+### Event Selection
+
+Events can be selected four ways:
+
+1. **Interactive picker** — Run with no argument to get a searchable list
+2. **Row number** — Use `#N` from the last `list`, `today`, or `upcoming` output
+3. **Event ID** — Pass a full or partial `eventIdentifier` as a positional arg
+4. **`--id` flag** — Full event ID, exact match only (preferred for scripts/agents)
+
+> `--id` and a positional argument are mutually exclusive.
+
+The show command displays title, calendar, start/end times, location, notes, alerts, recurrence rules, URL, and attendees.
+
+---
+
+## ical add
+
+Create a new calendar event.
+
+```bash
+# With flags
+ical add "Team Standup" -s "tomorrow 9am" -e "tomorrow 9:30am" -c Work
+
+# Interactive guided form
+ical add -i
+```
+
+### Flags
+
+| Flag                | Short | Description                                |
+|---------------------|-------|--------------------------------------------|
+| `--title`           | `-T`  | Event title (alternative to positional arg) |
+| `--start`           | `-s`  | Start time (natural language)              |
+| `--end`             | `-e`  | End time (natural language). With `--all-day`, the last day (inclusive) |
+| `--calendar`        | `-c`  | Calendar to add to                         |
+| `--location`        | `-l`  | Event location                             |
+| `--notes`           | `-n`  | Notes/description                          |
+| `--url`             | `-u`  | URL to attach                              |
+| `--all-day`         | `-a`  | Create an all-day event                    |
+| `--alert`           |       | Add alert before event (repeatable)        |
+| `--no-alert`        |       | Create with zero alerts (overrides calendar default alerts) |
+| `--timezone`        |       | Timezone (e.g., `America/New_York`)        |
+| `--invite`          |       | Invite an attendee (`email` or `"Name <email>"`) — repeatable; sends an invitation |
+| `--travel`          |       | Travel time before the event (e.g., `30m`, `1h`, `1h10m`) |
+| `--availability`    |       | Show as: `busy`, `free`, `tentative`, `unavailable` (the calendar must support it; iCloud supports busy/free) |
+| `--repeat`          | `-r`  | Recurrence: `daily`, `weekly`, `monthly`, `yearly` |
+| `--repeat-interval` |       | Recurrence interval (default: 1)           |
+| `--repeat-days`     |       | Days for weekly recurrence (e.g., `mon,wed,fri`) |
+| `--repeat-until`    |       | Recurrence end date (a bare date includes the whole day) |
+| `--repeat-count`    |       | Number of occurrences                      |
+| `--interactive`     | `-i`  | Use guided interactive form                |
+
+`--invite`, `--travel` and `--availability` are not available in interactive (`-i`) mode. Inviting an attendee makes the calendar account send a real invitation email on save, and the organizer (you) is added automatically.
+
+### Examples
+
+```bash
+# All-day event
+ical add "Company Holiday" -s 2026-03-15 --all-day -c Work
+
+# Multi-day all-day event: --end is the last day (Fri–Sun)
+ical add "Show Weekend" -s 2026-12-11 -e 2026-12-13 --all-day
+
+# With location and multiple alerts
+# Passing any --alert gives the event exactly those alerts — the calendar's
+# default alerts are not merged in. Omit --alert to inherit the default.
+ical add "Dinner" -s "friday 7pm" -e "friday 9pm" \
+  -l "The Restaurant, 123 Main St" --alert 1h --alert 15m
+
+# Suppress the calendar's default alerts (e.g. for mirrored busy blocks)
+ical add "Busy block" -s "tomorrow 9am" -e "tomorrow 10am" --no-alert
+
+# Weekly recurring event
+ical add "Weekly Sync" -s "next monday 10am" -e "next monday 11am" \
+  --repeat weekly --repeat-days mon -c Work
+
+# Recurring with end date
+ical add "Daily Standup" -s "tomorrow 9am" -e "tomorrow 9:15am" \
+  --repeat daily --repeat-until "2026-12-31" -c Work
+
+# With timezone
+ical add "NYC Meeting" -s "tomorrow 2pm" -e "tomorrow 3pm" \
+  --timezone "America/New_York" -c Work
+```
+
+> **Behavior change:** `ical add --all-day --end` is now the **last day** of the event, inclusive, the same as `ical update --end` and `list --to`. `--start 2026-12-11 --end 2026-12-13` covers Fri–Sun. Before, `add` treated `--end` as exclusive, so scripts that passed the day after the last day now get one extra day. Without `--end`, an all-day event covers its start day.
+
+### Interactive Mode
+
+The `-i` flag launches a guided form where you fill in each field step by step. The form uses the Catppuccin theme and supports calendar selection from a dropdown.
+
+
+With `-o json`, `add` and `update` print the written event in the same shape as `show -o json`, including the full `id`. The invitation notice goes to stderr so stdout stays valid JSON.
+
+---
+
+## ical update
+
+Update an existing event.
+
+```bash
+# Add guests to an existing event
+ical update 2 --invite "Eva <eva@example.com>" --invite bob@example.com
+
+# Interactive picker + guided form
+ical update -i
+
+# Update by row number
+ical update 2 --title "New Title"
+
+# Reschedule
+ical update 3 -s "tomorrow 2pm" -e "tomorrow 3pm"
+
+# Update future occurrences of recurring event
+ical update 1 --span future --title "New Series Name"
+
+# By exact event ID (for scripts and agents)
+ical update --id "577B8983-DF44:abc" --title "New Title"
+```
+
+### Flags
+
+| Flag                | Short | Description                                |
+|---------------------|-------|--------------------------------------------|
+| `--invite`          |       | Add an attendee; repeatable; sends an invitation |
+| `--id`              |       | Full event ID — exact match, no prefix search |
+| `--title`           | `-T`  | New title                                  |
+| `--start`           | `-s`  | New start time (natural language)          |
+| `--end`             | `-e`  | New end time (natural language). On an all-day event, the last day (inclusive) |
+| `--calendar`        | `-c`  | Move to different calendar                 |
+| `--location`        | `-l`  | New location (empty string to clear)       |
+| `--notes`           | `-n`  | New notes (empty string to clear)          |
+| `--url`             | `-u`  | New URL (empty string to clear)            |
+| `--all-day`         | `-a`  | Set all-day status (`true` or `false`)     |
+| `--alert`           |       | Replace alerts (repeatable; `none` to clear) |
+| `--timezone`        |       | New timezone                               |
+| `--travel`          |       | Travel time (e.g., `30m`, `1h10m`; `none` to clear) |
+| `--availability`    |       | Show as: `busy`, `free`, `tentative`, `unavailable` |
+| `--repeat`          | `-r`  | New recurrence pattern (`none` to remove)  |
+| `--repeat-interval` |       | New recurrence interval                    |
+| `--repeat-days`     |       | New recurrence days                        |
+| `--repeat-until`    |       | New recurrence end date                    |
+| `--repeat-count`    |       | New recurrence occurrence count            |
+| `--span`            |       | Apply to: `this`, `future`, or `all` occurrences |
+| `--occurrence`      |       | With `--id`: the occurrence to change, by original date (add a time if a day has several) |
+| `--interactive`     | `-i`  | Use guided interactive form                |
+
+> `update` applies changes immediately — there is no confirmation prompt and no `--force` flag.
+> `--id` and a positional argument are mutually exclusive.
+
+`--invite` adds guests and preserves existing attendees. The calendar account sends invitations on save. Unsupported macOS or calendar backends return an error. This flag cannot be combined with `-i`. Attendee removal is not supported.
+
+---
+
+## ical delete
+
+Delete one or more events with a confirmation prompt.
+
+```bash
+# Interactive picker with confirmation
+ical delete
+
+# Delete by row number
+ical delete 3
+
+# Skip confirmation
+ical delete 3 -f
+
+# Batch delete multiple events at once
+ical delete 1 2 3 --force
+
+# Delete future occurrences of recurring event
+ical delete 2 --span future
+
+# By exact event ID (for scripts and agents)
+ical delete --id "577B8983-DF44:abc" --force
+```
+
+### Flags
+
+| Flag       | Short | Description                                   |
+|------------|-------|-----------------------------------------------|
+| `--id`     |       | Full event ID — exact match, no prefix search |
+| `--force`  | `-f`  | Skip confirmation prompt                      |
+| `--span`   |       | For recurring: `this`, `future`, or `all` (whole series) |
+| `--occurrence` |   | With `--id`: the occurrence to delete, by original date (add a time if a day has several) |
+
+A row number or picker choice on a recurring event targets the occurrence that row showed, not the first occurrence of the series. A delete that leaves the occurrence in place fails instead of reporting success.
+
+### Batch Delete
+
+Multiple row numbers or event IDs can be passed as positional arguments to delete several events in a single operation:
+
+```bash
+ical list --from today --to "next friday"   # Shows #1, #2, #3...
+ical delete 1 3 5 --force                   # Delete events #1, #3, #5
+```
+
+Batch delete uses go-eventkit's `DeleteEvents` API for efficient single-call deletion. Each event is resolved individually, and per-event errors are reported without aborting the entire batch.
+
+> Always pass `--force` when running non-interactively (scripts, agents). There is no `--confirm` flag.
+> `--id` and a positional argument are mutually exclusive. `--id` only works for single event deletion.
+
+---
+
+## ical search
+
+Search events by title and description.
+
+```bash
+ical search "standup"
+ical search "meeting" -c Work -f "1 month ago" -t "in 1 month"
+```
+
+### Flags
+
+| Flag             | Short | Description                                |
+|------------------|-------|--------------------------------------------|
+| `--from`         | `-f`  | Start date (natural language)              |
+| `--to`           | `-t`  | End date (natural language)                |
+| `--calendar`     | `-c`  | Filter by calendar name (repeatable)       |
+| `--attendee`     | `-a`  | Filter by attendee or organizer name/email |
+| `--no-recurring` |       | Hide recurring events                      |
+| `--limit`        | `-n`  | Maximum number of results                  |
+
+---
+
+## ical join
+
+Open the video-conference link of the current or next meeting. With no argument, ical picks the event you most likely want to join: one happening now (most recently started wins), otherwise the soonest upcoming event with a link. With an argument, it resolves a row number or event ID like `show`.
+
+```bash
+ical join              # open the current/next meeting link in the browser
+ical join --print      # print just the URL (pipe-friendly)
+ical join 3            # join the event at row 3 of the last listing
+```
+
+### Flags
+
+| Flag      | Short | Description                                      |
+|-----------|-------|--------------------------------------------------|
+| `--print` | `-p`  | Print the conference link instead of opening it  |
+| `--days`  | `-d`  | How many days ahead to look for the next meeting |
+
+Links are detected for Zoom, Google Meet, Teams, FaceTime, Webex, Jitsi, Whereby, Chime, and GoToMeeting, whether in the event's URL field, location, or notes.
+
+---
+
+## ical rsvp
+
+Respond to an event invitation. The first argument is your response; the second optionally selects the event by row number or ID. With no event argument, an interactive picker is shown. On a server-backed calendar this sends the reply to the organizer.
+
+```bash
+ical rsvp accepted 3       # accept the event at row 3
+ical rsvp declined <id>    # decline by event ID
+ical rsvp tentative        # pick interactively
+```
+
+Response words: `accepted`, `declined`, `tentative` (aliases `yes`/`no`/`maybe`).
+
+---
+
+## ical free
+
+Look up free/busy availability for one or more people over a time range. **Requires an Exchange or Google Workspace account — iCloud does not support availability lookups.**
+
+```bash
+ical free alice@example.com
+ical free alice@example.com bob@example.com --from "monday 9am" --to "monday 6pm"
+```
+
+### Flags
+
+| Flag     | Short | Description         |
+|----------|-------|---------------------|
+| `--from` | `-f`  | Start of the window (default: now) |
+| `--to`   | `-t`  | End of the window (default: +24h)  |
+
+Each person's busy blocks are printed; an address with no busy periods shows "free for the whole window".
+
+---
+
+## ical inbox
+
+List event invitations awaiting your response (the Calendar notification inbox).
+
+```bash
+ical inbox
+ical inbox -o json
+```
+
+Invitations carry no stable ID — respond with `ical rsvp <status>` (interactive picker) or find the event with `ical list` and use its row number.
+
+---
+
+## ical export
+
+Export events to a file or stdout.
+
+```bash
+# Export to JSON
+ical export -f 2026-01-01 -t 2026-12-31 --format json > events.json
+
+# Export to CSV
+ical export -c Work --format csv --output-file work-events.csv
+
+# Export to ICS (RFC 5545)
+ical export --format ics --output-file calendar.ics
+```
+
+### Flags
+
+| Flag             | Short | Default | Description                    |
+|------------------|-------|---------|--------------------------------|
+| `--format`       |       | `json`  | Export format: `json`, `csv`, `ics` |
+| `--from`         | `-f`  |         | Start date filter              |
+| `--to`           | `-t`  |         | End date filter                |
+| `--calendar`     | `-c`  |         | Filter by calendar (repeatable) |
+| `--output-file`  |       |         | Save to file (default: stdout) |
+
+### Formats
+
+- **JSON**: Full event data including IDs, timestamps, recurrence rules
+- **CSV**: Tabular format suitable for spreadsheets
+- **ICS**: RFC 5545 iCalendar format, compatible with any calendar app
+
+ICS export writes all-day events as local calendar dates with an exclusive
+`DTEND`. Each recurring series is written once, as the series master with its
+`RRULE` and its real first date, even when that date falls before `--from`.
+An occurrence edited on its own becomes a separate `VEVENT` with a
+`RECURRENCE-ID`. `ical import` does not apply `RECURRENCE-ID`, so importing
+such a file adds the edited occurrence as a standalone event beside the series.
+
+---
+
+## ical import
+
+Import events from a JSON, CSV, or ICS file.
+
+```bash
+ical import events.json
+ical import calendar.ics --calendar Personal --no-alert
+ical import events.csv -c Personal
+ical import events.json --dry-run
+```
+
+### Flags
+
+| Flag          | Short | Description                            |
+|---------------|-------|----------------------------------------|
+| `--calendar`  | `-c`  | Target calendar for imported events    |
+| `--dry-run`   |       | Preview import without creating events |
+| `--no-alert` | — | Suppress imported alarms and calendar defaults |
+| `--force` | `-f` | Skip confirmation prompt |
+
+The format is auto-detected from the file extension (`.json`, `.csv`, or `.ics`).
+
+ICS import resolves `TZID` values with the system time zone database. UTC values
+with a `Z` suffix remain UTC; floating date-times use the local system zone.
+All-day `DATE` values are read as local calendar days. During a daylight saving overlap, the first occurrence
+is used; during a gap, the offset before the gap is used, as RFC 5545 requires.
+Custom `VTIMEZONE` definitions are not interpreted and do not override system zones.
+Unknown zone identifiers fail parsing before any events are created.
+
+Without `--no-alert`, imported alarms and calendar defaults can apply.
+`--no-alert` removes imported alarms and suppresses calendar defaults for JSON,
+CSV, and ICS imports.
+
+---
+
+## ical skills
+
+Manage the embedded AI agent skill. ical ships with an [agent skill](https://agentskills.io) baked into the binary that teaches AI coding agents (Claude Code, Codex CLI, OpenClaw, GitHub Copilot, Cursor, Windsurf, Augment) how to use it.
+
+### ical skills install
+
+Install the skill to the selected agent's skill directory. Without `--agent`, shows an interactive picker. In interactive mode, a confirmation prompt shows exactly which paths will be created before writing anything. The skill files are the same documentation published at [ical.sidv.dev/docs](https://ical.sidv.dev/docs).
+
+```bash
+# Preview what would be installed (no files written)
+ical skills install --dry-run
+
+# Interactive — pick which agents, then confirm
+ical skills install
+
+# Direct
+ical skills install --agent claude    # → ~/.claude/skills/ical-cli/
+ical skills install --agent codex     # → ~/.codex/skills/ical-cli/
+ical skills install --agent openclaw  # → ~/.openclaw/skills/ical-cli/
+ical skills install --agent others    # → ~/.agents/skills/ical-cli/
+ical skills install --agent all       # All agents
+```
+
+#### Flags
+
+| Flag        | Description                                                      |
+|-------------|------------------------------------------------------------------|
+| `--agent`   | Target agent: `claude`, `codex`, `openclaw`, `others`, or `all`  |
+| `--dry-run` | Preview what would be installed without writing                   |
+
+Supported targets:
+- **claude** → `~/.claude/skills/ical-cli/` — works with Claude Code, GitHub Copilot, Cursor, OpenCode, Augment
+- **codex** → `~/.codex/skills/ical-cli/` — works with Codex CLI
+- **openclaw** → `~/.openclaw/skills/ical-cli/` — works with OpenClaw
+- **others** → `~/.agents/skills/ical-cli/` — works with Copilot, Windsurf, OpenCode, Augment
+
+---
+
+### ical skills uninstall
+
+Remove the skill from the selected agent's skill directory.
+
+```bash
+ical skills uninstall
+ical skills uninstall --agent claude
+```
+
+#### Flags
+
+| Flag      | Description                          |
+|-----------|--------------------------------------|
+| `--agent` | Target agent: `claude`, `codex`, `openclaw`, `others`, or `all` |
+
+---
+
+### ical skills status
+
+Show where skills are installed and whether they match the current binary version.
+
+```bash
+ical skills status
+```
+
+If installed skills are outdated (from a previous version), ical will show a warning and prompt you to run `ical skills install` to update them.
+
+---
+
+## ical version
+
+Display the installed version of ical.
+
+```bash
+ical version
+```
+
+---
+
+## ical completion
+
+Generate shell completion scripts.
+
+```bash
+# Bash
+ical completion bash > /usr/local/etc/bash_completion.d/ical
+
+# Zsh
+ical completion zsh > "${fpath[1]}/_ical"
+
+# Fish
+ical completion fish > ~/.config/fish/completions/ical.fish
+```
+
+After generating, restart your shell or source the completion file to activate.
+
+
+## Overview
+
+Every flag that accepts a date (`--from`, `--to`, `--start`, `--end`, `--repeat-until`) supports natural language input. The parser is provided by the shared [`go-eventkit/dateparser`](https://github.com/BRO3886/go-eventkit) package, which handles 20+ patterns and is battle-tested across both ical and [rem](https://github.com/BRO3886/rem).
+
+All relative expressions are evaluated at the moment the command runs.
+
+## Supported Patterns
+
+### Relative Days
+
+| Input        | Resolves to              |
+|--------------|--------------------------|
+| `today`      | Start of today           |
+| `tomorrow`   | Start of tomorrow        |
+| `yesterday`  | Start of yesterday       |
+
+### Weekdays
+
+| Input           | Resolves to                        |
+|-----------------|-------------------------------------|
+| `next monday`   | Next occurrence of that weekday    |
+| `next friday`   | Next occurrence of that weekday    |
+| `friday`        | Next Friday (same as `next friday`) |
+
+### Relative Periods
+
+| Input         | Resolves to                      |
+|---------------|----------------------------------|
+| `next week`   | Monday of next week              |
+| `next month`  | 1st of next month                |
+| `this week`   | End of this week (Sunday 11:59 PM) |
+
+### Relative Time
+
+| Input              | Resolves to                |
+|--------------------|----------------------------|
+| `in 3 hours`       | 3 hours from now           |
+| `in 30 minutes`    | 30 minutes from now        |
+| `in 5 days`        | 5 days from now            |
+| `in 2 weeks`       | 14 days from now           |
+| `in 1 month`       | 1 month from now           |
+
+### Past Relative
+
+| Input             | Resolves to               |
+|-------------------|---------------------------|
+| `2 hours ago`     | 2 hours before now        |
+| `5 days ago`      | 5 days before now         |
+| `1 month ago`     | 1 month before now        |
+
+### Time of Day
+
+| Input     | Resolves to          |
+|-----------|----------------------|
+| `3pm`     | Today at 3:00 PM     |
+| `15:00`   | Today at 3:00 PM     |
+| `3:30pm`  | Today at 3:30 PM     |
+| `9am`     | Today at 9:00 AM     |
+
+### Weekday + Time
+
+| Input           | Resolves to                |
+|-----------------|----------------------------|
+| `friday 2pm`    | Next Friday at 2:00 PM     |
+| `monday 9am`    | Next Monday at 9:00 AM     |
+
+### Month + Day
+
+Both month-first and day-first ordering are supported:
+
+| Input             | Resolves to                  |
+|-------------------|------------------------------|
+| `mar 15`          | March 15 of this year        |
+| `march 15`        | March 15 of this year        |
+| `dec 25`          | December 25 of this year     |
+| `21 mar`          | March 21 of this year        |
+| `21 march 2pm`    | March 21 at 2:00 PM          |
+| `21 march 2026`   | March 21, 2026               |
+
+### ISO 8601
+
+| Input                | Resolves to             |
+|----------------------|-------------------------|
+| `2026-03-15`         | March 15, 2026          |
+| `2026-03-15 14:00`   | March 15, 2026 at 2 PM |
+
+### Shorthand Keywords
+
+| Input  | Resolves to              |
+|--------|--------------------------|
+| `eod`  | Today at 5:00 PM         |
+| `eow`  | Friday at 5:00 PM        |
+
+## Timezone Handling
+
+Timezone abbreviations like `CDT`, `EST`, or `PST` **cannot** be embedded in date strings — the parser will reject them. To create events in a different timezone, use the `--timezone` flag with an IANA timezone name:
+
+```bash
+# This will fail
+ical add "Meeting" --start "2026-06-17 at 2pm CDT"
+
+# Use --timezone instead
+ical add "Meeting" --start "2026-06-17 14:00" --timezone "America/Chicago"
+```
+
+The `--timezone` flag accepts any IANA name (e.g., `America/Chicago`, `America/New_York`, `Europe/Madrid`). Events are stored with the correct timezone and displayed in your local timezone.
+
+## End-of-Day Behavior
+
+When a date is used with the `--to` flag and resolves to midnight (00:00:00), ical automatically bumps it to 23:59:59 of that day. This ensures that `--to "feb 12"` includes all events on February 12, not just those before midnight.
+
+This applies to `list`, `search`, `export`, and the interactive event picker.
+
+## Usage Examples
+
+```bash
+# Events from today through end of next Friday
+ical list -f today -t "next friday"
+
+# Events in the past month
+ical list -f "1 month ago" -t today
+
+# Create event starting in 2 hours
+ical add "Quick call" -s "in 2 hours" -e "in 3 hours"
+
+# Search events around a specific date
+ical search "review" -f "mar 1" -t "mar 31"
+
+# Export this week's events
+ical export -f today -t "this week" --format json
+```
+
+
+## Overview
+
+ical is a native macOS CLI that manages Calendar events through [go-eventkit](https://github.com/BRO3886/go-eventkit), a Go library providing direct EventKit bindings via cgo. This gives ical near-native performance — roughly 3000x faster than AppleScript-based alternatives.
+
+The entire application compiles to a single binary with no runtime dependencies beyond macOS itself.
+
+## How It Works
+
+```
+User → ical CLI (Cobra) → go-eventkit → EventKit (Objective-C via cgo) → Calendar.app store
+```
+
+1. The user invokes a command via the Cobra CLI framework
+2. Commands call functions in the `go-eventkit/calendar` package
+3. go-eventkit uses cgo to call EventKit's Objective-C APIs directly
+4. EventKit reads from and writes to the same store that Calendar.app uses
+
+There is no IPC, no subprocess spawning, and no Apple Events bridge. The Go binary links against EventKit at compile time.
+
+## Project Structure
+
+```
+ical/
+├── cmd/ical/
+│   ├── main.go                  # Entry point (macOS check, version injection)
+│   └── commands/                # One file per Cobra command
+│       ├── root.go              # Root command + global flags (--output, --no-color)
+│       ├── calendars.go         # Calendar CRUD (list/create/update/delete)
+│       ├── list.go              # List events (date range, filters)
+│       ├── show.go              # Show single event detail
+│       ├── add.go               # Create event (flags + interactive -i)
+│       ├── update.go            # Update event (flags + interactive -i)
+│       ├── delete.go            # Delete event + pickEvent() helper
+│       ├── helpers.go           # Shared helpers
+│       ├── availability.go      # Free/busy availability parsing
+│       ├── eventflags.go        # Shared all-day end/duration flag helpers
+│       ├── occurrence.go        # Recurring occurrence resolution & writes
+│       ├── today.go             # Shortcut: today's events
+│       ├── upcoming.go          # Next N days
+│       ├── search.go            # Search events
+│       ├── join.go              # Open conference link of current/next event
+│       ├── rsvp.go              # Respond to event invitations
+│       ├── free.go              # Free/busy availability lookup
+│       ├── inbox.go             # List pending event invitations
+│       ├── export.go            # Export events (JSON/CSV/ICS)
+│       ├── import.go            # Import events (JSON/CSV/ICS)
+│       └── skills.go            # AI agent skill management
+├── internal/
+│   ├── ui/                      # Output formatting (table/json/plain)
+│   │   ├── output.go
+│   │   ├── notices.go
+│   │   └── rowcache.go          # Per-session row number cache
+│   ├── export/                  # Import/export logic
+│   │   ├── json.go
+│   │   ├── csv.go
+│   │   └── ics.go
+│   ├── skills/                  # Agent skill install/uninstall logic
+│   │   └── skills.go
+│   └── update/                  # Background update check
+│       └── check.go
+├── skills/ical-cli/             # Embedded agent skill (baked into binary)
+│   ├── SKILL.md
+│   └── references/
+├── skills.go                    # go:embed for skills directory
+├── Makefile
+└── go.mod
+```
+
+## Key Dependencies
+
+| Package                        | Purpose                              |
+|--------------------------------|--------------------------------------|
+| `github.com/BRO3886/go-eventkit` | Native EventKit bindings (cgo) + shared dateparser |
+| `github.com/spf13/cobra`      | CLI framework                        |
+| `github.com/olekukonko/tablewriter` | Table output formatting         |
+| `github.com/fatih/color`       | Terminal colors                     |
+| `github.com/charmbracelet/huh` | Interactive forms and select menus  |
+
+## Design Decisions
+
+### Row Numbers Instead of Short IDs
+
+Calendar event identifiers in EventKit share a common prefix per calendar — the UUID before the `:` separator is the calendar ID, not the event ID. This makes short ID prefixes useless for disambiguation when events belong to the same calendar.
+
+Instead, ical uses sequential row numbers (`#1`, `#2`, ...) displayed in table output. These numbers are cached per session under `~/.cache/ical/rows/` so subsequent commands like `ical show 2` or `ical delete 1` can reference events from the last listing in the same terminal. A session is identified by the first of `ICAL_SESSION`, `CLAUDE_CODE_SESSION_ID`, `TMUX_PANE`, `WEZTERM_PANE`, `KITTY_WINDOW_ID`, `ITERM_SESSION_ID` or `TERM_SESSION_ID` that is set, so parallel terminals or agents never act on each other's rows. With none set, ical falls back to the shared `~/.ical-last-list`.
+
+### Three Event Selection Methods
+
+1. **Interactive picker** — No arguments triggers a searchable list powered by `charmbracelet/huh`
+2. **Row number** — Numeric argument maps to cached row from last listing
+3. **Event ID** — `--id` requires an exact full identifier. Positional prefixes must match one event within the one-year-before/after search window.
+
+Create/update summaries print full IDs. Cached rows and picker selections use checked exact lookup; a stale cached row returns an error without selecting another event. go-eventkit v0.16.0+ also requires exact IDs for lookup and mutation.
+
+### End-of-Day Bumping
+
+When `--to` resolves to midnight (00:00:00), ical bumps it to 23:59:59 so that `--to "feb 12"` includes all events on February 12. Without this, midnight would exclude the entire day.
+
+### Embedded Agent Skills
+
+ical embeds its own [agent skill](https://agentskills.io) files into the binary via `go:embed`. When a user runs `ical skills install`, the embedded files are written to the appropriate agent's skill directory (`~/.claude/skills/`, `~/.codex/skills/`, `~/.openclaw/skills/`, or `~/.agents/skills/`). This ensures the skill documentation always matches the binary version — no separate download or version mismatch possible.
+
+A `.ical-version` file is written alongside the skill files to track which binary version installed them. When the binary is updated, `ical skills status` reports the mismatch, and any ordinary command prints a staleness notice.
+
+### Post-Run Notices
+
+Two notices can follow a command: a newer release exists, or the installed agent skills are older than the binary. Both go to **stderr**, never stdout.
+
+One predicate gates both notices and the update check itself, so they cannot drift apart. Notices are skipped when:
+
+- `ICAL_NO_UPDATE_CHECK` is set
+- the binary is a dev build
+- `--output json` is used
+- the command is in the `version`, `completion`, or `skills` group
+- stderr is not a terminal
+
+The terminal test is on stderr because that is where notices go. `ical list > events.json` keeps its notices; `ical list 2> run.log` does not.
+
+The check runs in a background goroutine: non-blocking, 2-second timeout, cached to `~/.cache/ical/update-check` for 24 hours.
+
+The command layer collects notice data and resolves executable symlinks. A path ending
+in `Cellar/ical/<version>/bin/ical` selects `brew upgrade ical`, including custom
+Homebrew prefixes. Other paths retain the curl installer instruction. Detection does
+not run Homebrew or search PATH. `internal/ui.PrintNotices` only renders the data.
+
+### ICS Import
+
+ICS import resolves `TZID` values with the system time zone database. UTC values
+with a `Z` suffix remain UTC; floating date-times use the local system zone.
+All-day `DATE` values are read as local calendar days. During a daylight saving overlap, the first occurrence
+is used; during a gap, the offset before the gap is used, as RFC 5545 requires.
+Custom `VTIMEZONE` definitions are not interpreted and do not override system zones.
+Unknown zone identifiers fail parsing before any events are created.
+
+Without `--no-alert`, imported alarms and calendar defaults can apply.
+`--no-alert` removes imported alarms and suppresses calendar defaults for JSON,
+CSV, and ICS imports.
+
+### UTC to Local Conversion
+
+EventKit returns all times in UTC. ical converts them to local time using the event's timezone (or the system timezone) for display. JSON output preserves ISO 8601 timestamps.
+
+## Limitations
+
+These constraints come from EventKit, account capabilities, or the CLI:
+
+- **Attendees can be invited but not removed** — `ical add --invite` and `ical update --invite` add attendees (and send invitations); there is no way to remove an attendee or change the organizer through the CLI
+- **Free/busy needs Exchange or Google Workspace** — iCloud accounts do not support availability lookups, so `ical free` cannot resolve iCloud addresses
+- **Subscribed calendars are read-only** — Cannot create or modify events in subscribed calendars
+- **Birthday calendars are read-only** — The Birthdays calendar is auto-generated
+- **macOS only** — EventKit is an Apple framework; ical exits gracefully on other platforms
+- **Date ranges required** — EventKit requires bounded queries; ical does not support unbounded event fetches
