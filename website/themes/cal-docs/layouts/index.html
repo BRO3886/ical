@@ -1,35 +1,40 @@
 {{ define "main" }}
 <section class="hero">
   <div class="hero-inner">
-    <h1 class="hero-title fade-in">
-      Your Calendar.<br>
-      <span class="hero-accent">From the terminal.</span>
-    </h1>
-    <p class="hero-subtitle fade-in delay-1">
-      A blazing fast CLI for Apple Calendar — built for humans and AI agents alike. 3.3k+ downloads. Powered by <a href="https://github.com/BRO3886/go-eventkit" target="_blank" rel="noopener">go-eventkit</a>.
-    </p>
-    <div class="hero-actions fade-in delay-2">
-      <a href="{{ "docs/getting-started/" | relURL }}" class="btn btn-primary">Get Started</a>
-      <a href="{{ .Site.Params.github }}" class="btn btn-secondary" target="_blank" rel="noopener">
-        <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        View on GitHub
-      </a>
+    <div class="hero-copy">
+      <h1 class="hero-title">
+        Your calendar,<br>
+        <span class="hero-accent">in your terminal.</span>
+      </h1>
+      <p class="hero-subtitle">Create, update, and export macOS Calendar events through EventKit. Natural-language dates, recurrence, JSON output, and built-in skills for Claude Code, Codex, and OpenClaw.</p>
+      <p class="hero-meta">
+        <span><strong>3000×</strong> faster than AppleScript</span>
+        <span class="hero-meta-sep" aria-hidden="true"></span>
+        <span><strong>3.3k+</strong> downloads</span>
+      </p>
+      <div class="hero-actions">
+        <a href="{{ "docs/getting-started/" | relURL }}" class="btn btn-primary">Get Started</a>
+        <a href="{{ .Site.Params.github }}" class="btn btn-secondary" target="_blank" rel="noopener">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub
+        </a>
+      </div>
     </div>
-    <div class="hero-terminal fade-in delay-3">
+    <div class="hero-terminal">
       <div class="terminal">
         <div class="terminal-header">
-          <div class="terminal-dots">
+          <div class="terminal-dots" aria-hidden="true">
             <span class="dot dot-red"></span>
             <span class="dot dot-yellow"></span>
             <span class="dot dot-green"></span>
           </div>
-          <span class="terminal-title">Terminal</span>
+          <span class="terminal-title">ical</span>
         </div>
         <div class="terminal-body">
           <div class="terminal-line">
             <span class="terminal-prompt">$</span>
             <span class="terminal-cmd" id="typed-cmd"></span>
-            <span class="terminal-cursor">|</span>
+            <span class="terminal-cursor" aria-hidden="true">|</span>
           </div>
           <div class="terminal-output" id="terminal-output"></div>
         </div>
@@ -40,75 +45,65 @@
 
 <section class="features">
   <div class="features-inner">
-    <h2 class="section-title scroll-reveal">Designed for how you work</h2>
-    <p class="section-subtitle scroll-reveal">Manage your Apple Calendar entirely from the command line.</p>
+    <div class="section-head">
+      <h2 class="section-title">Native EventKit access.<br>No AppleScript in the path.</h2>
+      <p class="section-subtitle">Reads, writes, and recurrence rules through the framework Calendar.app uses.</p>
+    </div>
     <div class="feature-grid">
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        </div>
-        <h3>3000x Faster Reads</h3>
-        <p>Same API Calendar.app uses internally — not AppleScript, not IPC. Sub-millisecond reads across thousands of events.</p>
-      </div>
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        </div>
-        <h3>Single Binary</h3>
-        <p>EventKit compiled in via cgo. No runtime dependencies. Ship it, script it, call it from an agent — it just works.</p>
-      </div>
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-        </div>
-        <h3>Natural Language Dates</h3>
-        <p>"tomorrow at 3pm", "next friday", "in 2 hours", "eod" — a built-in parser understands 20+ date patterns.</p>
-      </div>
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-        </div>
-        <h3>Interactive Mode</h3>
-        <p>Guided forms for creating and editing events. Searchable event picker for quick selection without memorizing IDs.</p>
-      </div>
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </div>
-        <h3>Import &amp; Export</h3>
-        <p>JSON, CSV, and ICS export and import with dry-run preview. Back up or migrate your calendar data.</p>
-      </div>
-      <div class="feature-card scroll-reveal">
-        <div class="feature-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        </div>
-        <h3>Full CRUD + Recurrence</h3>
-        <p>Create, read, update, and delete events. Daily, weekly, monthly, yearly recurrence with flexible day selection.</p>
-      </div>
+      <article class="feature-item">
+        <span class="feature-index">01 / speed</span>
+        <h3>Sub-millisecond reads</h3>
+        <p>ical talks to EventKit in process through <a href="https://github.com/BRO3886/go-eventkit" target="_blank" rel="noopener">go-eventkit</a>. No IPC and no Apple Events. Reads stay fast across thousands of events.</p>
+      </article>
+      <article class="feature-item">
+        <span class="feature-index">02 / binary</span>
+        <h3>Single binary</h3>
+        <p>EventKit is compiled in through cgo. There are no runtime dependencies to install or manage.</p>
+      </article>
+      <article class="feature-item">
+        <span class="feature-index">03 / dates</span>
+        <h3>Natural-language dates</h3>
+        <p>Pass dates like "tomorrow at 3pm", "next friday", or "in 2 hours". The built-in parser handles 20+ patterns.</p>
+      </article>
+      <article class="feature-item">
+        <span class="feature-index">04 / interactive</span>
+        <h3>Interactive mode</h3>
+        <p>Guided forms create and edit events. A searchable picker finds events without memorizing IDs.</p>
+      </article>
+      <article class="feature-item">
+        <span class="feature-index">05 / data</span>
+        <h3>Import and export</h3>
+        <p>Export JSON, CSV, or ICS. Preview imports with a dry run before changing the calendar.</p>
+      </article>
+      <article class="feature-item">
+        <span class="feature-index">06 / events</span>
+        <h3>Full CRUD and recurrence</h3>
+        <p>Create, read, update, and delete events, with daily, weekly, monthly, and yearly recurrence rules.</p>
+      </article>
     </div>
   </div>
 </section>
 
 <section class="agent-section">
   <div class="agent-inner">
-    <div class="agent-text scroll-reveal">
-      <div class="agent-eyebrow">Agent-ready</div>
-      <h2 class="agent-title">Built for agents,<br>not just humans.</h2>
-      <p class="agent-body">Most CLI tools weren't designed to be called by an AI. ical was. Every command outputs structured JSON. Event IDs are stable across calls. Natural language dates work exactly like they would if you typed them yourself.</p>
+    <div class="agent-text">
+      <div class="agent-eyebrow">Structured output</div>
+      <h2 class="agent-title">Structured output,<br>stable event IDs.</h2>
+      <p class="agent-body">Every command supports <code>-o json</code>. Event IDs stay stable between calls, so an agent can create an event and reference it later. Run <code>ical skills install</code> to give Claude Code, Codex CLI, or OpenClaw the command reference.</p>
       <div class="agent-platforms">
         <span class="agent-badge">Claude Code</span>
         <span class="agent-badge">Codex CLI</span>
         <span class="agent-badge">OpenClaw</span>
       </div>
     </div>
-    <div class="agent-chat scroll-reveal">
+    <div class="agent-chat">
       <div class="ac-window-bar">
         <div class="ac-dots">
           <span class="ac-dot ac-dot-red"></span>
           <span class="ac-dot ac-dot-yellow"></span>
           <span class="ac-dot ac-dot-green"></span>
         </div>
-        <span class="ac-window-title">claude code — ~/projects</span>
+        <span class="ac-window-title">claude code · ~/projects</span>
       </div>
       <div class="ac-body">
 
@@ -157,7 +152,7 @@
         </div>
         <div class="ac-turn ac-turn-agent">
           <span class="ac-bullet"></span>
-          <span class="ac-agent-text">You have 8 events. Busy Wednesday — 3 back-to-back meetings from 10am. Friday afternoon is clear.</span>
+          <span class="ac-agent-text">You have 8 events. Busy Wednesday: 3 back-to-back meetings from 10am. Friday afternoon is clear.</span>
         </div>
 
         <div class="ac-input-row">
@@ -172,17 +167,17 @@
 
 <section class="faq-section">
   <div class="faq-inner">
-    <h2 class="section-title scroll-reveal">Common questions</h2>
+    <h2 class="section-title">Common questions</h2>
     <div class="faq-list">
 
-      <details class="faq-item scroll-reveal" open>
+      <details class="faq-item" open>
         <summary class="faq-question">What is ical?</summary>
         <div class="faq-answer">
-          <p><strong>ical</strong> is an open-source command-line interface for macOS Calendar. It lets you create, list, update, delete, search, and export events directly from your terminal — with near-native performance via Apple's EventKit framework.</p>
+          <p><strong>ical</strong> is an open-source command-line interface for macOS Calendar. It lets you create, list, update, delete, search, and export events directly from your terminal through Apple's EventKit framework.</p>
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">How do I install ical?</summary>
         <div class="faq-answer">
           <p>The fastest way is via Homebrew:</p>
@@ -191,38 +186,38 @@
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">Why is ical faster than AppleScript?</summary>
         <div class="faq-answer">
-          <p>ical uses <a href="https://github.com/BRO3886/go-eventkit">go-eventkit</a>, which bridges directly to Apple's EventKit framework via cgo and Objective-C — the same API Calendar.app uses internally. This gives direct in-process memory access to the calendar store with no IPC overhead. AppleScript sends Apple Events across a process boundary per property per event, making it roughly 3000× slower for large calendars.</p>
+          <p>ical uses <a href="https://github.com/BRO3886/go-eventkit">go-eventkit</a>, which bridges directly to Apple's EventKit framework via cgo and Objective-C, the same API Calendar.app uses internally. This gives direct in-process memory access to the calendar store with no IPC overhead. AppleScript sends Apple Events across a process boundary per property per event, making it roughly 3000× slower for large calendars.</p>
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">Does ical work with iCloud calendars?</summary>
         <div class="faq-answer">
-          <p>Yes. ical accesses everything synced to your local macOS Calendar store — iCloud calendars, local calendars, Exchange, Google, and any other accounts configured in Calendar.app. All commands work across all calendar sources.</p>
+          <p>Yes. ical accesses everything synced to your local macOS Calendar store, including iCloud calendars, local calendars, Exchange, Google, and any other accounts configured in Calendar.app. All commands work across all calendar sources.</p>
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">What macOS versions are supported?</summary>
         <div class="faq-answer">
           <p>ical requires macOS 13 (Ventura) or later. On first run, macOS will prompt you to grant Calendar access in System Settings → Privacy &amp; Security → Calendars. It does not work on Linux or Windows.</p>
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">Can I use ical in scripts and automation?</summary>
         <div class="faq-answer">
           <p>Yes. Every command supports <code>-o json</code> for machine-readable output, making ical easy to pipe into tools like <code>jq</code>. The <code>ical export</code> command produces JSON, CSV, or ICS dumps. The <code>--id</code> flag on show, update, and delete enables safe scripting with stable event IDs.</p>
         </div>
       </details>
 
-      <details class="faq-item scroll-reveal">
+      <details class="faq-item">
         <summary class="faq-question">How do I add ical to an AI coding agent?</summary>
         <div class="faq-answer">
-          <p>Run <code>ical skills install</code> to copy the embedded agent skill to your agent's skill directory. Supports Claude Code (<code>~/.claude/skills/</code>), Codex CLI (<code>~/.codex/skills/</code>), OpenClaw (<code>~/.openclaw/skills/</code>), and other agents (<code>~/.agents/skills/</code>). The skill teaches the agent all commands, date formats, and output options.</p>
+          <p>Run <code>ical skills install</code> to copy the embedded agent skill to your agent's skill directory. Supports Claude Code (<code>~/.claude/skills/</code>), Codex CLI (<code>~/.agents/skills/</code>), OpenClaw (<code>~/.openclaw/skills/</code>), and other agents (<code>~/.agents/skills/</code>). The skill teaches the agent all commands, date formats, and output options.</p>
         </div>
       </details>
 
@@ -232,34 +227,36 @@
 
 <section class="install-section">
   <div class="install-inner">
-    <h2 class="section-title scroll-reveal">Install in seconds</h2>
-    <p class="section-subtitle scroll-reveal">One command. No dependencies.</p>
-    <div class="install-card scroll-reveal">
+    <div class="section-head">
+      <h2 class="section-title">Install in seconds</h2>
+      <p class="section-subtitle">One command. No dependencies.</p>
+    </div>
+    <div class="install-card">
       <div class="install-tabs" role="tablist">
-        <button class="install-tab active" role="tab" aria-selected="true" data-tab="brew">
+        <button type="button" class="install-tab active" role="tab" aria-selected="true" aria-controls="panel-brew" id="tab-brew" data-tab="brew">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 8l4 4-4 4"/><path d="M3 12h18"/></svg>
           Homebrew
         </button>
-        <button class="install-tab" role="tab" aria-selected="false" data-tab="script">
+        <button type="button" class="install-tab" role="tab" aria-selected="false" aria-controls="panel-script" id="tab-script" tabindex="-1" data-tab="script">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           Script
         </button>
-        <button class="install-tab" role="tab" aria-selected="false" data-tab="go">
+        <button type="button" class="install-tab" role="tab" aria-selected="false" aria-controls="panel-go" id="tab-go" tabindex="-1" data-tab="go">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg>
           Go Install
         </button>
-        <button class="install-tab" role="tab" aria-selected="false" data-tab="manual">
+        <button type="button" class="install-tab" role="tab" aria-selected="false" aria-controls="panel-manual" id="tab-manual" tabindex="-1" data-tab="manual">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Download
         </button>
       </div>
 
-      <div class="install-panel active" data-panel="brew">
+      <div class="install-panel active" role="tabpanel" id="panel-brew" aria-labelledby="tab-brew" data-panel="brew">
         <div class="install-step">
           <div class="install-cmd-block">
             <div class="install-cmd-header">
               <span class="install-cmd-badge">Recommended</span>
-              <button class="install-copy-btn" data-copy="brew tap BRO3886/tap && brew install ical" aria-label="Copy">
+              <button type="button" class="install-copy-btn" data-copy="brew tap BRO3886/tap && brew install ical" aria-label="Copy Homebrew install command">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
               </button>
             </div>
@@ -271,11 +268,11 @@
         </div>
       </div>
 
-      <div class="install-panel" data-panel="script">
+      <div class="install-panel" role="tabpanel" id="panel-script" aria-labelledby="tab-script" data-panel="script">
         <div class="install-step">
           <div class="install-cmd-block">
             <div class="install-cmd-header">
-              <button class="install-copy-btn" data-copy="curl -fsSL https://ical.sidv.dev/install | bash" aria-label="Copy">
+              <button type="button" class="install-copy-btn" data-copy="curl -fsSL https://ical.sidv.dev/install | bash" aria-label="Copy install script command">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
               </button>
             </div>
@@ -288,12 +285,12 @@
         </div>
       </div>
 
-      <div class="install-panel" data-panel="go">
+      <div class="install-panel" role="tabpanel" id="panel-go" aria-labelledby="tab-go" data-panel="go">
         <div class="install-step">
           <div class="install-cmd-block">
             <div class="install-cmd-header">
               <span class="install-cmd-label">Requires Go 1.24.5+ &amp; Xcode CLT</span>
-              <button class="install-copy-btn" data-copy="go install github.com/BRO3886/ical/cmd/ical@latest" aria-label="Copy">
+              <button type="button" class="install-copy-btn" data-copy="go install github.com/BRO3886/ical/cmd/ical@latest" aria-label="Copy go install command">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
               </button>
             </div>
@@ -306,12 +303,12 @@
         </div>
       </div>
 
-      <div class="install-panel" data-panel="manual">
+      <div class="install-panel" role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" data-panel="manual">
         <div class="install-step">
           <div class="install-cmd-block">
             <div class="install-cmd-header">
               <span class="install-cmd-label">Apple Silicon</span>
-              <button class="install-copy-btn" data-copy="curl -LO https://github.com/BRO3886/ical/releases/latest/download/ical-darwin-arm64.tar.gz && tar xzf ical-darwin-arm64.tar.gz && sudo mv ical /usr/local/bin/ical" aria-label="Copy">
+              <button type="button" class="install-copy-btn" data-copy="curl -LO https://github.com/BRO3886/ical/releases/latest/download/ical-darwin-arm64.tar.gz && tar xzf ical-darwin-arm64.tar.gz && sudo mv ical /usr/local/bin/ical" aria-label="Copy manual download commands">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
               </button>
             </div>
