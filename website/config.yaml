@@ -4,7 +4,7 @@ title: "ical — CLI for Apple Calendar"
 theme: "cal-docs"
 
 params:
-  description: "A native Apple Calendar CLI built with Go and EventKit. 3000x faster than AppleScript. Full CRUD, natural language dates, recurrence, import/export, and multiple output formats."
+  description: "A native Apple Calendar CLI built with Go and EventKit. 3000x faster than AppleScript. Full CRUD, natural language dates, recurrence, import/export, and multiple output formats. 3.3k+ downloads."
   author: "Siddharth Verma"
   github: "https://github.com/BRO3886/ical"
   ogImage: "/images/og-image.png"
