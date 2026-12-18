@@ -562,7 +562,7 @@ func repeatUntilBound(t time.Time, loc *time.Location) time.Time {
 	if loc != nil {
 		t = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, loc)
 	}
-	return endOfDayIfMidnight(t)
+	return dateparser.EndOfDayIfMidnight(t)
 }
 
 var weekdayMap = map[string]eventkit.Weekday{
