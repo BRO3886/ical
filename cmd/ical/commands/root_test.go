@@ -7,9 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BRO3886/ical/internal/skills"
 	"github.com/BRO3886/ical/internal/ui"
 	"github.com/BRO3886/ical/internal/update"
 	"github.com/fatih/color"
+	"github.com/spf13/cobra"
 )
 
 // interactiveConditions is the baseline: a released binary, table output, and a
@@ -298,6 +300,243 @@ func installSkill(t *testing.T, installedVersion string) string {
 	return homeDir
 }
 
+func TestResolveAgentFlagSharedSkill(t *testing.T) {
+	homeDir := t.TempDir()
+	targets := skills.DefaultTargets(homeDir)
+	want := filepath.Join(homeDir, ".agents", "skills", "ical-cli")
+	for _, flag := range []string{"codex", "others", "all"} {
+		got, err := resolveAgentFlag(targets, flag)
+		if err != nil {
+			t.Fatalf("--agent %s: %v", flag, err)
+		}
+		if flag != "all" && len(got) != 1 {
+			t.Fatalf("--agent %s selected %d targets, want 1", flag, len(got))
+		}
+		shared := 0
+		for _, target := range got {
+			if skills.SkillDir(target) == want {
+				shared++
+			}
+		}
+		if shared != 1 {
+			t.Errorf("--agent %s selected %s %d times, want once", flag, want, shared)
+		}
+	}
+}
+
+func codexCommandHome(t *testing.T) string {
+	t.Helper()
+	homeDir := t.TempDir()
+	t.Setenv("HOME", homeDir)
+	stdin, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStdin, oldAgent, oldDryRun := os.Stdin, skillsAgentFlag, skillsInstallDryRun
+	t.Cleanup(func() {
+		os.Stdin, skillsAgentFlag, skillsInstallDryRun = oldStdin, oldAgent, oldDryRun
+		stdin.Close()
+	})
+	os.Stdin = stdin
+	skillsAgentFlag = " CoDeX "
+	skillsInstallDryRun = false
+	return homeDir
+}
+
+func TestCodexUpgradeProtectsBothCopies(t *testing.T) {
+	homeDir := codexCommandHome(t)
+	installSkillFor(t, homeDir, ".codex", "")
+	installSkillFor(t, homeDir, ".agents", "")
+	skillsInstallDryRun = true
+	var preview bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&preview)
+	if err := runSkillsInstall(cmd, nil); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	if got := preview.String(); !strings.Contains(got, "SKILL.md") || !strings.Contains(got, "Installation blocked") ||
+		!strings.Contains(got, "--agent others") || strings.Contains(got, "Run without --dry-run") {
+		t.Errorf("expected a file preview with the upgrade warning, got %q", got)
+	}
+
+	skillsInstallDryRun = false
+	for _, cmd := range []*cobra.Command{skillsInstallCmd, skillsUninstallCmd} {
+		err := cmd.RunE(cmd, nil)
+		if err == nil || !strings.Contains(err.Error(), "--agent others") {
+			t.Errorf("%s: expected guidance about --agent others, got %v", cmd.Name(), err)
+		}
+		for _, dir := range []string{".codex", ".agents"} {
+			path := filepath.Join(homeDir, dir, "skills", "ical-cli", "SKILL.md")
+			if got, err := os.ReadFile(path); err != nil || string(got) != "test skill\n" {
+				t.Fatalf("%s changed %s: got %q, %v", cmd.Name(), path, got, err)
+			}
+		}
+	}
+
+	skillsAgentFlag = " OTHERS "
+	if err := runSkillsUninstall(skillsUninstallCmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(homeDir, ".agents", "skills", "ical-cli")); !os.IsNotExist(err) {
+		t.Errorf("expected removal of the shared copy, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(homeDir, ".codex", "skills", "ical-cli", "SKILL.md")); err != nil {
+		t.Errorf("legacy copy: %v", err)
+	}
+}
+
+func TestCodexUninstallReportsUnmanagedCopy(t *testing.T) {
+	for _, flag := range []string{"codex", "all"} {
+		t.Run(flag, func(t *testing.T) {
+			homeDir := codexCommandHome(t)
+			installSkillFor(t, homeDir, ".codex", "")
+			skillsAgentFlag = flag
+
+			var out bytes.Buffer
+			cmd := &cobra.Command{}
+			cmd.SetOut(&out)
+			if err := runSkillsUninstall(cmd, nil); err != nil {
+				t.Fatal(err)
+			}
+			legacy := filepath.Join(homeDir, ".codex", "skills", "ical-cli")
+			if got := out.String(); !strings.Contains(got, legacy) || !strings.Contains(got, "unmanaged") {
+				t.Errorf("expected retirement instructions for %s, got %q", legacy, got)
+			}
+			if got, err := os.ReadFile(filepath.Join(legacy, "SKILL.md")); err != nil || string(got) != "test skill\n" {
+				t.Fatalf("uninstall changed the legacy copy: got %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestUninstallAllContinuesPastBrokenCodexLink(t *testing.T) {
+	homeDir := codexCommandHome(t)
+	skillsAgentFlag = "all"
+	installSkillFor(t, homeDir, ".openclaw", "")
+	legacy := filepath.Join(homeDir, ".codex", "skills", "ical-cli")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(legacy, legacy); err != nil {
+		t.Fatal(err)
+	}
+	var warnings bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetErr(&warnings)
+	if err := runSkillsUninstall(cmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warnings.String(), legacy) {
+		t.Errorf("missing warning for %s: %s", legacy, warnings.String())
+	}
+	if _, err := os.Stat(filepath.Join(homeDir, ".openclaw", "skills", "ical-cli")); !os.IsNotExist(err) {
+		t.Errorf("expected removal of the OpenClaw skill, got %v", err)
+	}
+}
+
+func TestCodexUpgradeLinkedPaths(t *testing.T) {
+	for _, tc := range []struct{ link, target, path string }{
+		{".codex", ".agents", "skills/ical-cli"},
+		{".codex", ".agents", "skills"},
+		{".agents", ".codex", "skills"},
+	} {
+		t.Run(filepath.Join(tc.link, tc.path), func(t *testing.T) {
+			homeDir := codexCommandHome(t)
+			installSkillFor(t, homeDir, tc.target, "")
+			link := filepath.Join(homeDir, tc.link, tc.path)
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(homeDir, tc.target, tc.path), link); err != nil {
+				t.Fatal(err)
+			}
+			skillsAgentFlag = "others"
+			if err := runSkillsUninstall(skillsUninstallCmd, nil); err != nil {
+				t.Fatal(err)
+			}
+			shared := filepath.Join(homeDir, ".agents", "skills", "ical-cli")
+			if _, err := os.Lstat(shared); !os.IsNotExist(err) {
+				t.Fatalf("expected uninstall to remove %s, got %v", shared, err)
+			}
+			skillsAgentFlag = "codex"
+			if err := runSkillsInstall(skillsInstallCmd, nil); err != nil {
+				t.Fatalf("reinstall: %v", err)
+			}
+			current, err := os.Stat(filepath.Join(shared, "SKILL.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			old, err := os.Stat(filepath.Join(homeDir, ".codex", "skills", "ical-cli", "SKILL.md"))
+			if err != nil || !os.SameFile(old, current) {
+				t.Errorf("expected both paths to reach the reinstalled skill: %v", err)
+			}
+		})
+	}
+}
+
+func TestCodexUpgradeProtectsSharedLink(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		legacy, dangling bool
+	}{
+		{"link to old copy", true, false},
+		{"dangling with old copy", true, true},
+		{"dangling without old copy", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			homeDir := codexCommandHome(t)
+			if tc.legacy {
+				installSkillFor(t, homeDir, ".codex", "")
+			}
+			legacy := filepath.Join(homeDir, ".codex", "skills", "ical-cli")
+			target := legacy
+			if tc.dangling {
+				target = filepath.Join(homeDir, "missing")
+			}
+			shared := filepath.Join(homeDir, ".agents", "skills", "ical-cli")
+			if err := os.MkdirAll(filepath.Dir(shared), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, shared); err != nil {
+				t.Fatal(err)
+			}
+			for _, cmd := range []*cobra.Command{skillsInstallCmd, skillsUninstallCmd} {
+				err := cmd.RunE(cmd, nil)
+				if err == nil || !strings.Contains(err.Error(), shared) {
+					t.Fatalf("%s: expected a warning about %s, got %v", cmd.Name(), shared, err)
+				}
+				if got, err := os.Readlink(shared); err != nil || got != target {
+					t.Fatalf("%s changed the link: got %q, %v", cmd.Name(), got, err)
+				}
+				if tc.legacy {
+					if got, err := os.ReadFile(filepath.Join(legacy, "SKILL.md")); err != nil || string(got) != "test skill\n" {
+						t.Fatalf("%s changed the old copy: got %q, %v", cmd.Name(), got, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestCodexScriptsProtectExistingSharedSkill(t *testing.T) {
+	homeDir := codexCommandHome(t)
+	if err := runSkillsInstall(skillsInstallCmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(homeDir, ".agents", "skills", "ical-cli", "SKILL.md")
+	if err := os.WriteFile(path, []byte("local edits"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []*cobra.Command{skillsInstallCmd, skillsUninstallCmd} {
+		if err := cmd.RunE(cmd, nil); err == nil || !strings.Contains(err.Error(), "--agent others") {
+			t.Errorf("%s: expected guidance about the shared copy, got %v", cmd.Name(), err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != "local edits" {
+			t.Fatalf("%s changed the shared copy: got %q, %v", cmd.Name(), got, err)
+		}
+	}
+}
+
 func TestPrintSkillsStalenessNotice(t *testing.T) {
 	color.NoColor = true
 
@@ -396,10 +635,22 @@ func TestPrintSkillsStalenessNoticeEdgeCases(t *testing.T) {
 		}
 	})
 
+	t.Run("a stale legacy Codex copy stays silent", func(t *testing.T) {
+		homeDir := t.TempDir()
+		installSkillFor(t, homeDir, ".codex", "v0.10.1")
+
+		var buf bytes.Buffer
+		ui.PrintNotices(&buf, collectNotices("v0.12.1", nil, homeDir, ""))
+
+		if buf.String() != "" {
+			t.Errorf("output = %q, want empty for the old Codex path", buf.String())
+		}
+	})
+
 	t.Run("several stale agents produce one notice", func(t *testing.T) {
 		homeDir := t.TempDir()
 		installSkillFor(t, homeDir, ".claude", "v0.10.1")
-		installSkillFor(t, homeDir, ".codex", "v0.10.1")
+		installSkillFor(t, homeDir, ".agents", "v0.10.1")
 
 		var buf bytes.Buffer
 		ui.PrintNotices(&buf, collectNotices("v0.12.1", nil, homeDir, ""))
@@ -412,7 +663,7 @@ func TestPrintSkillsStalenessNoticeEdgeCases(t *testing.T) {
 	t.Run("one stale agent among current ones still warns", func(t *testing.T) {
 		homeDir := t.TempDir()
 		installSkillFor(t, homeDir, ".claude", "v0.12.1")
-		installSkillFor(t, homeDir, ".codex", "v0.10.1")
+		installSkillFor(t, homeDir, ".agents", "v0.10.1")
 
 		var buf bytes.Buffer
 		ui.PrintNotices(&buf, collectNotices("v0.12.1", nil, homeDir, ""))
