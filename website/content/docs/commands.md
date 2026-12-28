@@ -644,7 +644,7 @@ ical skills install
 
 # Direct
 ical skills install --agent claude    # → ~/.claude/skills/ical-cli/
-ical skills install --agent codex     # → ~/.codex/skills/ical-cli/
+ical skills install --agent codex     # → ~/.agents/skills/ical-cli/
 ical skills install --agent openclaw  # → ~/.openclaw/skills/ical-cli/
 ical skills install --agent others    # → ~/.agents/skills/ical-cli/
 ical skills install --agent all       # All agents
@@ -659,15 +659,27 @@ ical skills install --agent all       # All agents
 
 Supported targets:
 - **claude** → `~/.claude/skills/ical-cli/` — works with Claude Code, GitHub Copilot, Cursor, OpenCode, Augment
-- **codex** → `~/.codex/skills/ical-cli/` — works with Codex CLI
+- **codex** → `~/.agents/skills/ical-cli/` — works with Codex CLI
 - **openclaw** → `~/.openclaw/skills/ical-cli/` — works with OpenClaw
 - **others** → `~/.agents/skills/ical-cli/` — works with Copilot, Windsurf, OpenCode, Augment
+
+Back up local edits before reinstalling. ical replaces the entire shared directory.
+
+If the shared path links to `~/.codex/skills/ical-cli/` or both paths name the same directory, leave both paths intact. If only the old Codex copy exists, run `ical skills install --agent codex` to create the shared copy.
+
+`--agent codex` asks before replacing an existing shared copy. In scripts, use `--agent others` to replace it. Neither command changes a separate old copy.
+
+Check that Codex loads the skill from `~/.agents/skills/ical-cli/`. Move the old copy outside all skill directories only if it is a separate directory, not a link.
 
 ---
 
 ### ical skills uninstall
 
 Remove the skill from the selected agent's skill directory.
+
+Back up local edits first. Uninstalling removes the shared copy for both `codex` and `others`. If the shared path links to the old Codex copy, leave it intact.
+
+`--agent codex` asks before removing the shared copy. In scripts, use `--agent others` to remove it. Even `--agent all` leaves a separate old copy in place and reports its path. Codex may still load it.
 
 ```bash
 ical skills uninstall

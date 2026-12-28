@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// AgentTarget represents an AI coding agent that supports the Agent Skills standard.
+// AgentTarget represents one skill directory, which multiple agents may share.
 type AgentTarget struct {
 	Name    string // e.g. "Claude Code"
 	Key     string // e.g. "claude" (used in --agent flag)
@@ -24,19 +24,14 @@ func DefaultTargets(homeDir string) []AgentTarget {
 			BaseDir: filepath.Join(homeDir, ".claude", "skills"),
 		},
 		{
-			Name:    "Codex CLI",
+			Name:    "Codex CLI and others",
 			Key:     "codex",
-			BaseDir: filepath.Join(homeDir, ".codex", "skills"),
+			BaseDir: filepath.Join(homeDir, ".agents", "skills"),
 		},
 		{
 			Name:    "OpenClaw",
 			Key:     "openclaw",
 			BaseDir: filepath.Join(homeDir, ".openclaw", "skills"),
-		},
-		{
-			Name:    "Others",
-			Key:     "others",
-			BaseDir: filepath.Join(homeDir, ".agents", "skills"),
 		},
 	}
 }
@@ -146,14 +141,17 @@ func IsInstalled(target AgentTarget) bool {
 	return err == nil
 }
 
-// DetectAgents returns targets whose parent agent directory exists
-// (e.g. ~/.claude/ exists means Claude Code is likely installed).
+// DetectAgents returns targets whose agent or shared skills directory exists.
 func DetectAgents(targets []AgentTarget) []AgentTarget {
 	var detected []AgentTarget
 	for _, t := range targets {
-		// Check if the agent's parent directory exists (e.g. ~/.claude/)
 		agentDir := filepath.Dir(t.BaseDir)
-		if _, err := os.Stat(agentDir); err == nil {
+		_, err := os.Stat(agentDir)
+		if err != nil && t.Key == "codex" {
+			// Codex may have created ~/.codex before the first install in ~/.agents.
+			_, err = os.Stat(filepath.Join(filepath.Dir(agentDir), ".codex"))
+		}
+		if err == nil {
 			detected = append(detected, t)
 		}
 	}

@@ -105,7 +105,11 @@ When `--to` resolves to midnight (00:00:00), ical bumps it to 23:59:59 so that `
 
 ### Embedded Agent Skills
 
-ical embeds its own [agent skill](https://agentskills.io) files into the binary via `go:embed`. When a user runs `ical skills install`, the embedded files are written to the appropriate agent's skill directory (`~/.claude/skills/`, `~/.codex/skills/`, `~/.openclaw/skills/`, or `~/.agents/skills/`). This ensures the skill documentation always matches the binary version — no separate download or version mismatch possible.
+ical embeds its own [agent skill](https://agentskills.io) files into the binary via `go:embed`. `ical skills install` writes the embedded files to `~/.claude/skills/ical-cli/`, `~/.openclaw/skills/ical-cli/`, or `~/.agents/skills/ical-cli/`. This ensures the skill documentation always matches the binary version — no separate download or version mismatch possible.
+
+`--agent codex` and `--agent others` share one copy in `~/.agents/skills/ical-cli/`. Reinstalling replaces the entire directory. Uninstalling removes it for both. Status and update checks use only the shared copy for these agents.
+
+`--agent codex` requires confirmation before replacing or removing an existing shared copy. Scripts can use `--agent others` for these operations. Uninstall reports any remaining copy at `~/.codex/skills/ical-cli/`, even with `--agent all`. Move only a separate old directory, never a link.
 
 A `.ical-version` file is written alongside the skill files to track which binary version installed them. When the binary is updated, `ical skills status` reports the mismatch, and any ordinary command prints a staleness notice.
 

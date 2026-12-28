@@ -435,7 +435,7 @@ ical skills install
 
 # Install for a specific agent
 ical skills install --agent claude    # → ~/.claude/skills/ical-cli/
-ical skills install --agent codex     # → ~/.codex/skills/ical-cli/
+ical skills install --agent codex     # → ~/.agents/skills/ical-cli/
 ical skills install --agent openclaw  # → ~/.openclaw/skills/ical-cli/
 ical skills install --agent others    # → ~/.agents/skills/ical-cli/
 ical skills install --agent all       # All agents
@@ -447,7 +447,16 @@ ical skills status
 ical skills uninstall
 ```
 
-The skill is automatically kept in sync with the binary version. After updating ical, run `ical skills install` to update the skill files. ical will show a notice if installed skills are outdated.
+`--agent codex` and `--agent others` share one copy of the skill. Reinstalling replaces it for everyone. Uninstalling removes it for everyone. `--agent codex` asks before either change. In scripts, use `--agent others` to replace or remove an existing shared copy.
+
+If `~/.agents/skills/ical-cli/` links to `~/.codex/skills/ical-cli/` or both paths name the same directory, leave both paths intact. Otherwise, if you have an old Codex copy:
+
+1. Back up any local edits. Reinstalling replaces the entire shared directory.
+2. If the shared copy is missing, run `ical skills install --agent codex`.
+3. Check that Codex loads the skill from `~/.agents/skills/ical-cli/`.
+4. Move the old copy outside all skill directories only if it is a separate directory, not a link.
+
+After updating ical, run `ical skills install` to update the skill files. ical will show a notice if installed skills are outdated.
 
 ## Shell Completions
 

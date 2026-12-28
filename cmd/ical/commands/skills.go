@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,11 +43,20 @@ var skillsInstallCmd = &cobra.Command{
 
 Supported agents:
   claude    → ~/.claude/skills/ical-cli/    (Claude Code, Copilot, Cursor, OpenCode, Augment)
-  codex     → ~/.codex/skills/ical-cli/     (Codex CLI)
+  codex     → ~/.agents/skills/ical-cli/    (Codex CLI, Copilot, Windsurf, OpenCode, Augment)
   openclaw  → ~/.openclaw/skills/ical-cli/  (OpenClaw)
-  others    → ~/.agents/skills/ical-cli/    (Copilot, Windsurf, OpenCode, Augment)
 
-Without --agent, shows an interactive picker to select which agents to install for.
+--agent codex and --agent others share one directory. Reinstalling replaces
+the entire directory for all agents that use it. Back up local edits first.
+To protect existing installations, scripts must pass --agent others instead
+of --agent codex to replace the shared copy.
+
+Codex may also load a separate old copy at ~/.codex/skills/ical-cli/.
+Once you confirm that the shared copy works, move any separate old copy
+outside all skill directories. ical never moves or removes a separate copy.
+
+Without --agent, ical shows a picker in a terminal. Otherwise, it detects agents
+by their home directories and defaults to Claude Code if it finds none.
 
 The skill files are documentation (SKILL.md + reference pages) that teach AI
 agents how to invoke ical. They contain the same information published at
@@ -75,9 +85,12 @@ func runSkillsInstall(cmd *cobra.Command, args []string) error {
 		return nil // user cancelled
 	}
 
-	// Dry-run: show what would be written and exit
+	_, blocked := checkCodexUpgrade(skillsAgentFlag, targets[0])
 	if skillsInstallDryRun {
-		return printDryRun(ical.EmbeddedSkills, targets, homeDir)
+		return printDryRun(cmd.OutOrStdout(), ical.EmbeddedSkills, targets, homeDir, blocked)
+	}
+	if blocked != nil {
+		return blocked
 	}
 
 	// Show disclaimer and ask for confirmation (interactive only).
@@ -99,17 +112,20 @@ func confirmInstall(targets []skills.AgentTarget, homeDir string) bool {
 	cyan := color.New(color.FgCyan)
 	cyan.Println("\nThe skill files are documentation that teaches AI agents how to use ical.")
 	cyan.Println("They contain the same content published at https://ical.sidv.dev/docs")
-	fmt.Println("\nThe following paths will be created:")
+	fmt.Println("\nInstallation plan:")
 	for _, t := range targets {
-		fmt.Printf("  • %s\n", skills.DisplayPath(skills.SkillDir(t), homeDir))
+		fmt.Printf("  • %s\n", installAction(t, homeDir))
 	}
 	fmt.Println("\nUse --dry-run to preview the exact files without writing anything.")
+	return confirmSkillAction("Proceed with installation?")
+}
 
+func confirmSkillAction(title string) bool {
 	var confirm bool
 	form := huh.NewForm(
 		huh.NewGroup(
 			huh.NewConfirm().
-				Title("Proceed with installation?").
+				Title(title).
 				Value(&confirm),
 		),
 	).WithTheme(huh.ThemeCatppuccin())
@@ -120,11 +136,20 @@ func confirmInstall(targets []skills.AgentTarget, homeDir string) bool {
 	return confirm
 }
 
+func installAction(target skills.AgentTarget, homeDir string) string {
+	path := skills.SkillDir(target)
+	display := skills.DisplayPath(path, homeDir)
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return "Create " + display + " for " + target.Name
+	}
+	return fmt.Sprintf("Replace %s for %s. Back up local edits first.", display, target.Name)
+}
+
 // printDryRun lists the files that would be written without actually writing them.
-func printDryRun(embeddedFS fs.FS, targets []skills.AgentTarget, homeDir string) error {
+func printDryRun(out io.Writer, embeddedFS fs.FS, targets []skills.AgentTarget, homeDir string, blocked error) error {
 	cyan := color.New(color.FgCyan, color.Bold)
-	cyan.Println("Dry run — no files will be written.")
-	fmt.Println()
+	cyan.Fprintln(out, "Dry run — no files will be written.")
+	fmt.Fprintln(out)
 
 	// Collect embedded file paths
 	var files []string
@@ -143,16 +168,19 @@ func printDryRun(embeddedFS fs.FS, targets []skills.AgentTarget, homeDir string)
 	}
 
 	for _, t := range targets {
-		displayDir := skills.DisplayPath(skills.SkillDir(t), homeDir)
-		fmt.Printf("%s (%s):\n", t.Name, displayDir)
+		fmt.Fprintln(out, installAction(t, homeDir))
 		for _, f := range files {
-			fmt.Printf("  %s\n", f)
+			fmt.Fprintf(out, "  %s\n", f)
 		}
-		fmt.Printf("  %s\n\n", skills.VersionFileName)
+		fmt.Fprintf(out, "  %s\n\n", skills.VersionFileName)
 	}
 
-	fmt.Println("These are the same docs published at https://ical.sidv.dev/docs")
-	fmt.Println("Run without --dry-run to install.")
+	fmt.Fprintln(out, "These are the same docs published at https://ical.sidv.dev/docs")
+	if blocked != nil {
+		fmt.Fprintf(out, "Installation blocked: %v\n", blocked)
+	} else {
+		fmt.Fprintln(out, "Run without --dry-run to install.")
+	}
 	return nil
 }
 
@@ -179,8 +207,16 @@ func installToTargets(embeddedFS fs.FS, targets []skills.AgentTarget, homeDir st
 var skillsUninstallCmd = &cobra.Command{
 	Use:   "uninstall",
 	Short: "Uninstall ical skill from AI agents",
-	Long:  `Removes the ical agent skill from the selected AI agent's skill directory.`,
-	RunE:  runSkillsUninstall,
+	Long: `Removes the ical agent skill from the selected AI agent's skill directory.
+
+Both --agent codex and --agent others remove ~/.agents/skills/ical-cli/ for
+Codex CLI and every other agent that uses this shared copy.
+Back up local edits first. --agent codex asks before removing a shared copy.
+In scripts, pass --agent others instead of --agent codex to remove it.
+
+ical leaves a separate old copy at ~/.codex/skills/ical-cli/ untouched.
+Codex may still load it. To retire it, move it outside all skill directories.`,
+	RunE: runSkillsUninstall,
 }
 
 func init() {
@@ -203,6 +239,15 @@ func runSkillsUninstall(cmd *cobra.Command, args []string) error {
 		return nil // user cancelled
 	}
 
+	shared, err := checkCodexUpgrade(skillsAgentFlag, targets[0])
+	if err != nil {
+		return err
+	}
+	if shared && !confirmSkillAction("Remove "+skills.SkillDir(targets[0])+" for Codex and all other agents that use it?") {
+		cmd.Println("Cancelled.")
+		return nil
+	}
+
 	green := color.New(color.FgGreen, color.Bold)
 	yellow := color.New(color.FgYellow)
 
@@ -217,6 +262,14 @@ func runSkillsUninstall(cmd *cobra.Command, args []string) error {
 		} else {
 			yellow.Print("- ")
 			fmt.Printf("Not installed at %s\n", skills.DisplayPath(skills.SkillDir(t), homeDir))
+		}
+		if t.Key == "codex" {
+			legacy := filepath.Join(homeDir, ".codex", "skills", filepath.Base(skills.SkillDir(t)))
+			if _, err := os.Stat(legacy); err == nil {
+				cmd.Printf("Codex may still load the unmanaged copy at %s. Move only a separate directory, not a link, outside all skill directories.\n", legacy)
+			} else if !os.IsNotExist(err) {
+				cmd.PrintErrf("Warning: could not check the old Codex skill: %v\n", err)
+			}
 		}
 	}
 
@@ -251,19 +304,19 @@ func runSkillsStatus(cmd *cobra.Command, args []string) error {
 		displayDir := skills.DisplayPath(skills.SkillDir(t), homeDir)
 		if !skills.IsInstalled(t) {
 			red.Printf("  ✗ ")
-			fmt.Printf("%-12s %s (not installed)\n", t.Name, displayDir)
+			fmt.Printf("%-20s %s (not installed)\n", t.Name, displayDir)
 			continue
 		}
 		installed := skills.InstalledVersion(t)
 		if installed == "" {
 			yellow.Printf("  ? ")
-			fmt.Printf("%-12s %s (installed, unknown version)\n", t.Name, displayDir)
+			fmt.Printf("%-20s %s (installed, unknown version)\n", t.Name, displayDir)
 		} else if installed != versionStr {
 			yellow.Printf("  ⚠ ")
-			fmt.Printf("%-12s %s (installed %s, outdated)\n", t.Name, displayDir, installed)
+			fmt.Printf("%-20s %s (installed %s, outdated)\n", t.Name, displayDir, installed)
 		} else {
 			green.Printf("  ✓ ")
-			fmt.Printf("%-12s %s (installed %s)\n", t.Name, displayDir, installed)
+			fmt.Printf("%-20s %s (installed %s)\n", t.Name, displayDir, installed)
 		}
 	}
 
@@ -271,6 +324,26 @@ func runSkillsStatus(cmd *cobra.Command, args []string) error {
 }
 
 // --- shared helpers ---
+
+// Older scripts used --agent codex to manage a private directory. Require
+// confirmation before they can replace or remove an existing shared entry.
+// --agent others and --agent all already targeted the shared directory.
+func checkCodexUpgrade(flag string, target skills.AgentTarget) (confirm bool, err error) {
+	if !strings.EqualFold(strings.TrimSpace(flag), "codex") {
+		return false, nil
+	}
+	shared := skills.SkillDir(target)
+	if _, err := os.Lstat(shared); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if !isInteractive() {
+		return false, fmt.Errorf("--agent codex now uses %s with other agents. "+
+			"Back up local edits and use --agent others to replace or remove this entry", shared)
+	}
+	return true, nil
+}
 
 // resolveTargets determines which agent targets to operate on.
 // If --agent is specified, uses that directly.
@@ -300,6 +373,9 @@ func resolveAgentFlag(allTargets []skills.AgentTarget, flag string) ([]skills.Ag
 	if flag == "all" {
 		return allTargets, nil
 	}
+	if flag == "others" {
+		flag = "codex"
+	}
 	for _, t := range allTargets {
 		if t.Key == flag {
 			return []skills.AgentTarget{t}, nil
@@ -318,7 +394,7 @@ func runAgentPicker(allTargets []skills.AgentTarget, homeDir, action string) ([]
 	// Build options
 	options := make([]huh.Option[string], len(allTargets))
 	for i, t := range allTargets {
-		label := fmt.Sprintf("%-12s (%s)", t.Name, skills.DisplayPath(t.BaseDir, homeDir))
+		label := fmt.Sprintf("%-20s (%s)", t.Name, skills.DisplayPath(t.BaseDir, homeDir))
 		if action == "uninstall" && skills.IsInstalled(t) {
 			v := skills.InstalledVersion(t)
 			if v != "" {

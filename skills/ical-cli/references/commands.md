@@ -479,7 +479,7 @@ Install the ical agent skill for AI coding agents (Claude Code, Codex CLI, OpenC
 ical skills install --dry-run         # Preview files without writing
 ical skills install                   # Interactive — pick agents + confirm
 ical skills install --agent claude    # Direct — Claude Code only
-ical skills install --agent codex     # Direct — Codex CLI only
+ical skills install --agent codex     # Direct — shares a directory with --agent others
 ical skills install --agent openclaw  # Direct — OpenClaw only
 ical skills install --agent all       # All agents
 ```
@@ -491,13 +491,25 @@ ical skills install --agent all       # All agents
 
 Supported targets:
 - `claude` → `~/.claude/skills/ical-cli/` (Claude Code, GitHub Copilot, Cursor, OpenCode, Augment)
-- `codex` → `~/.codex/skills/ical-cli/` (Codex CLI)
+- `codex` → `~/.agents/skills/ical-cli/` (Codex CLI)
 - `openclaw` → `~/.openclaw/skills/ical-cli/` (OpenClaw)
 - `others` → `~/.agents/skills/ical-cli/` (Copilot, Windsurf, OpenCode, Augment)
+
+Back up local edits before reinstalling. ical replaces the entire shared directory.
+
+If the shared path links to `~/.codex/skills/ical-cli/` or both paths name the same directory, leave both paths intact. If only the old Codex copy exists, run `ical skills install --agent codex` to create the shared copy.
+
+`--agent codex` asks before replacing an existing shared copy. In scripts, use `--agent others` to replace it. Neither command changes a separate old copy.
+
+Check that Codex loads the skill from `~/.agents/skills/ical-cli/`. Move the old copy outside all skill directories only if it is a separate directory, not a link.
 
 ### ical skills uninstall
 
 Remove the ical agent skill. Same `--agent` flag and interactive picker as install.
+
+Back up local edits first. Uninstalling removes the shared copy for both `codex` and `others`. If the shared path links to the old Codex copy, leave it intact.
+
+`--agent codex` asks before removing the shared copy. In scripts, use `--agent others` to remove it. Even `--agent all` leaves a separate old copy in place and reports its path. Codex may still load it.
 
 ```bash
 ical skills uninstall
